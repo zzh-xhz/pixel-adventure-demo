@@ -15,6 +15,18 @@ html, body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+/* 竖屏进入时自动把画面旋成横屏铺满，iOS / 安卓均生效（网页无法转动手机硬件） */
+@media (orientation: portrait) and (pointer: coarse) {
+  #app {
+    inset: auto;
+    left: 50%; top: 50%;
+    width: 100vh; height: 100vw;
+    width: 100dvh; height: 100dvw;
+    transform: translate(-50%, -50%) rotate(90deg);
+    padding: 0;
+  }
+}
+
 #stage {
   position: relative;
   overflow: hidden;

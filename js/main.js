@@ -64,14 +64,20 @@
 
   function resize() {
     const app = $('app');
-    const rect = app.getBoundingClientRect();
-    const scale = Math.min(rect.width / E.WIDTH, rect.height / E.HEIGHT);
+    // 竖屏时 #app 经 CSS 旋转，getBoundingClientRect 返回旋转后的外接框，
+    // 必须用未旋转的布局尺寸 offsetWidth/offsetHeight 计算画布缩放
+    const scale = Math.min(app.offsetWidth / E.WIDTH, app.offsetHeight / E.HEIGHT);
     const stage = $('stage');
     stage.style.width = Math.floor(E.WIDTH * scale) + 'px';
     stage.style.height = Math.floor(E.HEIGHT * scale) + 'px';
     stage.style.setProperty('--btn-opacity', Game.save.settings.opacity);
-    const portrait = rect.height > rect.width && rect.width < 640;
-    $('rotate-hint').classList.toggle('hidden', !portrait || Game.rotateDismissed);
+  }
+
+  function tryLockLandscape() {
+    const so = global.screen && global.screen.orientation;
+    if (so && typeof so.lock === 'function') {
+      try { Promise.resolve(so.lock('landscape')).catch(() => {}); } catch (e) {}
+    }
   }
 
   function renderMenu() {
@@ -195,6 +201,7 @@
     E.Input.releaseAll();
     showScreen(null);
     Audio.ensure();
+    tryLockLandscape();
     const lv = Levels[idx];
     const bgm = lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme);
     Audio.startBgm(bgm);

@@ -17,6 +17,10 @@
 - 开局 1 秒必给金币引导；高频小奖励（金币连收升调、每 10 枚额外加分）、连踩连击倍增与升调音效、屏幕震动、命中停顿、飘字、闪光、进度条和 25%/50%/75% 里程碑提示，构成碎片时间即玩的正反馈循环。
 - 手感参数（重力、跳跃、速度上限、土狼时间、跳跃缓冲）集中放在 `js/entities.js` 顶部常量，关卡数据集中在 `js/levels.js` 的声明式 builder；后续迁移到 Cocos Creator 3.8 / Godot 4 时可直接复用这些参数与数据化关卡思路。
 
+## 竖屏强制横屏显示
+- 网页无法旋转手机硬件（iOS 禁止 `screen.orientation.lock`，安卓需全屏+用户手势）；可靠做法是在 `@media (orientation: portrait) and (pointer: coarse)` 下对 `#app` 设 `width:100dvh; height:100dvw; left/top:50%; transform:translate(-50%,-50%) rotate(90deg)`，让竖屏进入也显示横屏画面。
+- CSS 旋转后 `getBoundingClientRect()` 返回旋转外接框，画布缩放必须用 `offsetWidth/offsetHeight`；同时在用户手势里 best-effort 调用 `screen.orientation.lock('landscape')`，失败则由 CSS 兜底。
+
 ## 部署
 - 本 Demo 已推送到 `https://github.com/zzh-xhz/pixel-adventure-demo` 并启用 GitHub Pages，公网 HTTPS 地址为 `https://zzh-xhz.github.io/pixel-adventure-demo/`（手机点开即玩、可添加到主屏幕离线玩）。
 - 使用 `git credential` 的 osxkeychain 凭据推送；改完代码后 `git add -A && git commit && git push` 即可更新 Pages。
