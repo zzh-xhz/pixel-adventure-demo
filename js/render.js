@@ -597,7 +597,8 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillText(line1, 5, 7);
     ctx.fillStyle = '#ffd84d';
-    ctx.fillText(charName + '  ♥' + game.save.lives + (p.fire ? '  🔥火力' : '') + (p.hasKey ? '  🔑钥匙' : '') + (p.starTimer > 0 ? '  ★无敌' : ''), 6, 17);
+    const form = p.starTimer > 0 ? '无敌' : (p.fire ? '火力' : (p.big ? '变大' : '普通'));
+    ctx.fillText(charName + '  ♥' + game.save.lives + '  [' + form + ']' + (p.hasKey ? '  钥匙' : '') + (p.starTimer > 0 ? '  ★' : ''), 6, 17);
     if (world.coinStreak >= 3) {
       ctx.fillStyle = '#7ef08e';
       ctx.textAlign = 'right';
@@ -645,10 +646,17 @@
       rect(ctx, b.x - cam, b.y, 6, 6, '#2a2438');
       rect(ctx, b.x - cam + 1, b.y + 1, 2, 2, '#ff6b2c');
     }
-    for (const f of world.fireballs) {
+    for (const f of world.projectiles) {
       const fx = Math.round(f.x - cam);
-      rect(ctx, fx, f.y, 6, 6, '#ff6b2c');
-      rect(ctx, fx + 1, f.y + 1, 4, 4, '#ffd84d');
+      if (f.kind === 'fire') {
+        rect(ctx, fx, f.y, 6, 6, '#ff6b2c');
+        rect(ctx, fx + 1, f.y + 1, 4, 4, '#ffd84d');
+        rect(ctx, fx - f.vx, f.y + 2, 3, 2, '#ff9a3c');
+      } else {
+        rect(ctx, fx, f.y, 5, 5, '#ffe066');
+        rect(ctx, fx + 1, f.y + 1, 3, 3, '#fff8d0');
+        rect(ctx, fx - f.vx * 0.6, f.y + 1, 2, 2, '#ffd84d');
+      }
     }
 
     const pl = world.player;
@@ -666,6 +674,16 @@
         drawCharacter(ctx, pl.char.id, pl.x - cam, pl.y, pl.w, pl.h, pl.facing, pl.anim, pl.big, {
           jump: !pl.onGround, skid: pl.skid
         });
+        if (pl.doubleJumpFx > 0) {
+          const r = 10 - (12 - pl.doubleJumpFx);
+          ctx.globalAlpha = pl.doubleJumpFx / 12;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(pl.x - cam + pl.w / 2, pl.y + pl.h, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
       }
     }
 

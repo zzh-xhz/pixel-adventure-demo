@@ -85,6 +85,7 @@
         a.enemy('goomba', 19, 14); a.enemy('goomba', 35, 14);
         a.enemy('goomba', 56, 14); a.enemy('goomba', 66, 14); a.enemy('goomba', 92, 14);
         a.coins(44, 45, 12); a.coins(76, 78, 12);
+        a.fireBlock(19, 10);
         a.bricks(60, 66, 10, 'B?B'); a.fireBlock(63, 10); a.coins(60, 66, 9);
         a.checkpoint(58, 14); a.flag(102, 4);
       }
@@ -140,7 +141,7 @@
         a.platform(74, 11, 3, 'x', 3, 0.8, 0.5);
         a.platform(103, 12, 3, 'y', 2, 0.9, 0);
         a.bricks(8, 16, 10, 'B?B?'); a.coins(8, 16, 9); a.fireBlock(12, 10);
-        a.coinArc(25, 9, 6); a.coinArc(49, 8, 7); a.coinArc(73, 8, 6); a.coinArc(103, 8, 6);
+        a.coinArc(25, 9, 6); a.coinArc(49, 9, 7); a.coinArc(73, 9, 6); a.coinArc(103, 9, 6);
         a.bricks(36, 44, 10, 'B?B?B'); a.put(40, 6, 'm');
         a.bricks(60, 68, 9, 'B?B?'); a.hidden(64, 9, 'star');
         a.enemy('goomba', 14, 14); a.enemy('koopa', 39, 14);
@@ -158,7 +159,7 @@
         a.bricks(8, 20, 10, 'B?B?B'); a.coins(8, 20, 9); a.fireBlock(15, 10);
         a.pipe(26, 3, 15, true); a.pipe(64, 3, 15, true); a.pipe(102, 3, 15, true);
         a.spring(36, 14); a.spring(80, 14);
-        a.coinArc(30, 8, 6); a.coinArc(74, 8, 6); a.coinArc(108, 9, 5);
+        a.coinArc(30, 9, 6); a.coinArc(74, 9, 6); a.coinArc(108, 10, 5);
         a.coinBrick(44, 10); a.hidden(52, 10, '1up');
         a.enemy('cannon', 42, 14); a.enemy('spiky', 56, 14);
         a.enemy('koopa', 70, 14); a.enemy('cannon', 92, 14); a.enemy('goomba', 116, 14);
@@ -231,7 +232,7 @@
         a.bricks(32, 44, 9, 'B?B?B?'); a.coins(32, 44, 8);
         a.bricks(62, 74, 10, 'B?B?B'); a.put(68, 6, 'm'); a.coinBrick(71, 10);
         a.bricks(94, 108, 9, 'B?B?B?'); a.coins(94, 108, 8);
-        a.coinArc(23, 8, 6); a.coinArc(54, 8, 6); a.coinArc(82, 8, 6); a.coinArc(118, 8, 6);
+        a.coinArc(23, 9, 6); a.coinArc(54, 9, 6); a.coinArc(82, 9, 6); a.coinArc(118, 9, 6);
         a.enemy('koopa', 15, 14); a.enemy('goomba', 38, 14);
         a.enemy('koopa', 68, 14); a.enemy('ghost', 92, 11); a.enemy('koopa', 100, 14);
         a.enemy('spiky', 130, 14);

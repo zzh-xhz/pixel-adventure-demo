@@ -5,15 +5,18 @@
   const T = E.TILE;
 
   const CHARACTERS = {
-    lulu:   { id: 'lulu',   name: '噜噜', desc: '均衡型 · 经典冒险', accel: 1.00, maxWalk: 1.00, maxRun: 1.00, jump: 1.00, breakSmall: false },
-    lumei:  { id: 'lumei',  name: '噜妹', desc: '敏捷型 · 跳得更高', accel: 1.10, maxWalk: 1.08, maxRun: 1.06, jump: 1.07, breakSmall: false },
-    niuniu: { id: 'niuniu', name: '牛牛', desc: '力量型 · 能顶碎砖', accel: 0.92, maxWalk: 0.96, maxRun: 0.96, jump: 0.97, breakSmall: true }
+    lulu:   { id: 'lulu',   name: '噜噜', desc: '均衡型 · 经典冒险', accel: 1.00, maxWalk: 1.00, maxRun: 1.00, jump: 1.00, djump: 1.00, breakSmall: false },
+    lumei:  { id: 'lumei',  name: '噜妹', desc: '敏捷型 · 跳得更高', accel: 1.10, maxWalk: 1.08, maxRun: 1.06, jump: 1.07, djump: 1.12, breakSmall: false },
+    niuniu: { id: 'niuniu', name: '牛牛', desc: '力量型 · 能顶碎砖', accel: 0.92, maxWalk: 0.96, maxRun: 0.96, jump: 0.97, djump: 0.96, breakSmall: true }
   };
 
   const GRAVITY = 0.42;
   const MAX_FALL = 7.2;
   const WATER_GRAVITY = 0.14;
   const WATER_MAX_FALL = 2.0;
+  const DOUBLE_JUMP_V = -6.15;   // 二段跳初速度（叠加后总高度约 11 格）
+  const ORB_COOLDOWN = 26;        // 基础投掷冷却
+  const FIRE_COOLDOWN = 12;       // 火球冷却
 
   function makeParticle(x, y, vx, vy, color, life, size) {
     return { x, y, vx, vy, color, life, maxLife: life, size: size || 2 };
@@ -31,6 +34,9 @@
       this.invuln = 0;
       this.starTimer = 0;
       this.fireCooldown = 0;
+      this.throwCooldown = 0;
+      this.jumpsUsed = 0;
+      this.doubleJumpFx = 0;
       this.onGround = false;
       this.inWater = false;
       this.coyote = 0;
@@ -86,7 +92,7 @@
       if (this.starTimer > 0) this.starTimer--;
       if (this.fireCooldown > 0) this.fireCooldown--;
 
-      this.inWater = world.isWaterAt(this.x + this.w / 2, this.y + this.h / 2);
+      this.inWater = world.isPlayerInWater(this);
       const waterFactor = this.inWater ? 0.72 : 1;
       const running = input.down('run');
       const maxSpeed = (running ? 3.45 : 2.15) * c.maxRun * (running ? 1 : c.maxWalk) * waterFactor;
@@ -118,15 +124,24 @@
         else if (belt === '<') this.vx = Math.max(-3.6, this.vx - 0.28);
       }
 
-      if (input.pressed('fire') && this.fire && this.fireCooldown <= 0) {
-        world.spawnFireball(this);
-        this.fireCooldown = 12;
+      // 投掷：火力形态扔火球（可破防），其余形态扔能量弹（弱但通用）
+      if (this.throwCooldown > 0) this.throwCooldown--;
+      if (input.pressed('fire') && this.throwCooldown <= 0) {
+        if (this.fire) {
+          world.spawnProjectile(this, 'fire');
+          this.throwCooldown = FIRE_COOLDOWN;
+          this.fireCooldown = FIRE_COOLDOWN;
+        } else {
+          world.spawnProjectile(this, 'orb');
+          this.throwCooldown = ORB_COOLDOWN;
+        }
       }
 
       if (input.pressed('jump')) this.jumpBuffer = 8;
       else if (this.jumpBuffer > 0) this.jumpBuffer--;
-      if (this.onGround) this.coyote = 7;
+      if (this.onGround) { this.coyote = 7; this.jumpsUsed = 0; }
       else if (this.coyote > 0) this.coyote--;
+      if (this.doubleJumpFx > 0) this.doubleJumpFx--;
 
       if (this.inWater) {
         this.coyote = 0;
@@ -140,7 +155,18 @@
         this.coyote = 0;
         this.jumpBuffer = 0;
         this.jumpHeld = true;
+        this.jumpsUsed = 1;
         world.game.audio.play(this.big ? 'bigjump' : 'jump');
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed < 2) {
+        // 二段跳：空中再起跳一次，抬升约 11 格总高
+        this.vy = DOUBLE_JUMP_V * c.djump;
+        this.jumpBuffer = 0;
+        this.jumpHeld = true;
+        this.jumpsUsed = 2;
+        this.doubleJumpFx = 12;
+        world.game.audio.play('doublejump');
+        world.addParticles(this.x + this.w / 2, this.y + this.h - 2, '#ffffff', 9, 2);
+        world.addShake(2, 1.2);
       }
       if (!input.down('jump') && this.jumpHeld) {
         this.jumpHeld = false;
@@ -211,7 +237,7 @@
       this.brickCoins = new Map();
       this.enemies = [];
       this.powerups = [];
-      this.fireballs = [];
+      this.projectiles = [];
       this.bullets = [];
       this.particles = [];
       this.popups = [];
@@ -285,6 +311,13 @@
     isWaterAt(x, y) {
       const c = Math.floor(x / T), r = Math.floor(y / T);
       return this.map.get(c, r) === 'W';
+    }
+
+    // 多点采样判定入水：金币格等空洞不应让角色中途失去浮力
+    isPlayerInWater(p) {
+      return this.isWaterAt(p.x + p.w / 2, p.y + p.h / 2) ||
+             this.isWaterAt(p.x + p.w / 2, p.y + p.h - 3) ||
+             this.isWaterAt(p.x + 3, p.y + p.h / 2);
     }
 
     addParticles(x, y, color, count, speed) {
@@ -417,13 +450,21 @@
       this.crumbles.set(key, { col, row, t: 18 });
     }
 
-    spawnFireball(player) {
-      this.fireballs.push({
-        x: player.x + (player.facing > 0 ? player.w : -6),
-        y: player.y + 8, w: 6, h: 6,
-        vx: player.facing * 4.6, vy: 1.2, life: 110, bounces: 0
+    // 投掷物：fire = 火球（破防全部敌人 / 可伤 Boss），orb = 能量弹（通用但只打板栗仔与幽灵）
+    spawnProjectile(player, kind) {
+      const isFire = kind === 'fire';
+      this.projectiles.push({
+        kind,
+        x: player.x + (player.facing > 0 ? player.w : (isFire ? -6 : -5)),
+        y: player.y + (player.big ? 7 : 5),
+        w: isFire ? 6 : 5, h: isFire ? 6 : 5,
+        vx: player.facing * (isFire ? 4.6 : 3.6),
+        vy: isFire ? 0 : 0,
+        gravity: isFire ? 0.05 : 0,
+        life: isFire ? 110 : 96,
+        bounces: 0
       });
-      this.game.audio.play('fire');
+      this.game.audio.play(isFire ? 'fire' : 'throw');
     }
 
     killPlayer() {
@@ -562,7 +603,7 @@
         this.game.audio.haptic(this.game.save.settings.haptic, 30);
       }
 
-      this.updateFireballs();
+      this.updateProjectiles();
       this.updateBullets();
       this.updateEnemies();
       this.updateBoss();
@@ -605,26 +646,51 @@
       this.game.audio.play('stomp');
     }
 
-    updateFireballs() {
-      for (const f of this.fireballs) {
+    updateProjectiles() {
+      for (const f of this.projectiles) {
+        const prevCy = Math.floor((f.y + f.h / 2) / T);
         f.x += f.vx;
-        f.vy += 0.18;
+        f.vy += f.gravity;
         f.y += f.vy;
         f.life--;
-        if (this.map.isSolid(Math.floor((f.x + 3) / T), Math.floor((f.y + 3) / T))) {
-          if (f.bounces < 3) { f.vy = -3.2; f.bounces++; }
-          else f.life = 0;
+        const cx = Math.floor((f.x + f.w / 2) / T);
+        const cy = Math.floor((f.y + f.h / 2) / T);
+        if (this.map.isSolid(cx, cy)) {
+          if (f.kind === 'orb') {
+            if (this.map.isSolid(cx, prevCy)) { f.vx = -f.vx; f.x -= f.vx; }  // 撞墙反弹
+            else { f.vy = -2.8; f.y = prevCy * T - f.h; }                     // 落地弹跳
+            f.bounces++;
+            if (f.bounces > 3) f.life = 0;
+          } else {
+            if (this.map.isSolid(cx, prevCy)) {                              // 撞墙即散
+              f.life = 0;
+              this.addParticles(f.x + 3, f.y + 3, '#ff9a3c', 4, 1.6);
+            } else if (this.map.isSolid(cx, cy)) {                             // 贴地滑行
+              f.y = prevCy * T - f.h;
+              f.vy = 0;
+            }
+          }
         }
         if (f.x < this.cameraX - 20 || f.x > this.cameraX + E.WIDTH + 20) f.life = 0;
         for (const e of this.enemies) {
-          if (!e.dead && e.state !== 'squashed' && E.aabb(f, e)) { this.killEnemy(e, 200); f.life = 0; break; }
+          if (e.dead || e.state === 'squashed') continue;
+          const weakOnly = f.kind === 'orb' && e.type !== 'goomba' && e.type !== 'ghost';
+          if (weakOnly) continue;
+          if (E.aabb(f, e)) {
+            this.killEnemy(e, f.kind === 'fire' ? 400 : 200);
+            this.addPopup(e.x + 6, e.y - 6, f.kind === 'fire' ? '击退!' : '命中!', '#ffd84d');
+            this.addShake(3, 1.8);
+            this.game.audio.play('pop');
+            f.life = 0;
+            break;
+          }
         }
-        if (f.life > 0 && this.boss && !this.boss.dead && E.aabb(f, this.boss)) {
+        if (f.life > 0 && f.kind === 'fire' && this.boss && !this.boss.dead && E.aabb(f, this.boss)) {
           this.damageBoss();
           f.life = 0;
         }
       }
-      this.fireballs = this.fireballs.filter((f) => f.life > 0);
+      this.projectiles = this.projectiles.filter((f) => f.life > 0);
     }
 
     updateBullets() {

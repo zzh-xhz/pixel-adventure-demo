@@ -91,6 +91,9 @@
       case 'door': tone(180, 0.18, 'triangle', 0.22, 90); break;
       case 'bosshit': tone(300, 0.16, 'sawtooth', 0.24, 90); break;
       case 'swim': tone(240, 0.1, 'sine', 0.12, 420); break;
+      case 'doublejump': tone(440, 0.1, 'square', 0.18, 880); setTimeout(() => tone(660, 0.1, 'square', 0.14), 55); break;
+      case 'throw': tone(620, 0.08, 'square', 0.16, 260); break;
+      case 'pop': tone(760, 0.07, 'triangle', 0.2, 240); break;
       default: break;
     }
   }

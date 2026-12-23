@@ -58,8 +58,11 @@
   function syncFireButton() {
     const btn = $('btn-fire') || document.querySelector('.tbtn.fire');
     if (!btn) return;
-    const show = Game.state === 'playing' && Game.world && Game.world.player.fire;
-    btn.classList.toggle('hidden', !show);
+    const playing = Game.state === 'playing';
+    btn.classList.toggle('hidden', !playing);
+    if (!playing) return;
+    const label = Game.world && Game.world.player.fire ? '火' : '扔';
+    if (btn.textContent !== label) btn.textContent = label;
   }
 
   function resize() {
