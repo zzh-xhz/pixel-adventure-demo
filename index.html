@@ -52,11 +52,14 @@
               <button class="btn" id="btn-levels">选择关卡</button>
               <button class="btn" id="btn-daily">每日挑战</button>
               <button class="btn" id="btn-abyss">深渊试炼</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="btn-growth">局外成长</button>
               <button class="btn" id="btn-settings">设置</button>
             </div>
             <p class="hint" id="menu-save-info"></p>
             <p class="hint total" id="menu-total-info"></p>
-            <p class="hint" id="build-info">v11</p>
+            <p class="hint" id="build-info">v12</p>
           </div>
         </section>
 
@@ -105,6 +108,20 @@
             <div class="btn-row">
               <button class="btn" id="btn-abyss-giveup">放弃本局</button>
               <button class="btn" id="btn-abyss-back">返回主菜单</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="screen-growth" class="screen hidden">
+          <div class="panel">
+            <h2>局外成长</h2>
+            <p class="subtitle" id="growth-sub"></p>
+            <div class="stat-list" id="growth-goals"></div>
+            <div class="btn-row" id="growth-tabs"></div>
+            <div class="daily-board" id="growth-list"></div>
+            <p class="hint" id="growth-title"></p>
+            <div class="btn-row">
+              <button class="btn primary" id="btn-growth-back">返回主菜单</button>
             </div>
           </div>
         </section>
@@ -158,6 +175,11 @@
               <button class="btn" id="btn-export">导出存档码</button>
             </div>
             <div class="btn-row">
+              <button class="btn" id="btn-localdata-view">查看本地数据</button>
+              <button class="btn" id="btn-localdata-clear">清除本地数据</button>
+            </div>
+            <div class="daily-board" id="local-data-view"></div>
+            <div class="btn-row">
               <button class="btn primary" id="btn-settings-back">返回</button>
             </div>
           </div>
@@ -176,20 +198,23 @@
     </div>
   </div>
 
-  <script src="js/save.js?v=11"></script>
-  <script src="js/config.js?v=11"></script>
-  <script src="js/audio.js?v=11"></script>
-  <script src="js/engine.js?v=11"></script>
-  <script src="js/phase.js?v=11"></script>
-  <script src="js/role.js?v=11"></script>
-  <script src="js/entities.js?v=11"></script>
-  <script src="js/level-loader.js?v=11"></script>
-  <script src="js/levels.js?v=11"></script>
-  <script src="js/mechanics.js?v=11"></script>
-  <script src="js/daily.js?v=11"></script>
-  <script src="js/abyss.js?v=11"></script>
-  <script src="js/abyss-buffs.js?v=11"></script>
-  <script src="js/render.js?v=11"></script>
-  <script src="js/main.js?v=11"></script>
+  <script src="js/save.js?v=12"></script>
+  <script src="js/config.js?v=12"></script>
+  <script src="js/audio.js?v=12"></script>
+  <script src="js/engine.js?v=12"></script>
+  <script src="js/phase.js?v=12"></script>
+  <script src="js/role.js?v=12"></script>
+  <script src="js/entities.js?v=12"></script>
+  <script src="js/level-loader.js?v=12"></script>
+  <script src="js/levels.js?v=12"></script>
+  <script src="js/mechanics.js?v=12"></script>
+  <script src="js/room-gen.js?v=12"></script>
+  <script src="js/meta.js?v=12"></script>
+  <script src="js/telemetry.js?v=12"></script>
+  <script src="js/daily.js?v=12"></script>
+  <script src="js/abyss.js?v=12"></script>
+  <script src="js/abyss-buffs.js?v=12"></script>
+  <script src="js/render.js?v=12"></script>
+  <script src="js/main.js?v=12"></script>
 </body>
 </html>

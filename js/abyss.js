@@ -100,11 +100,8 @@
     return out;
   }
 
-  // 纯函数：同一种子 + 同一房间库 → 完全相同的运行时 def
-  function build(seed, lib) {
-    validateLib(lib);
-    const s = (Number(seed) >>> 0) || 1;
-    const rooms = pickRooms(lib, s);
+  // 拼接一次房间组合；build 负责校验失败后确定性重生成
+  function assemble(rooms, lib, s) {
     const rows = lib.rows;
     const cols = rooms.reduce((a, r) => a + r.cols, 0);
     const grid = Array.from({ length: rows }, () => Array(cols).fill('.'));
@@ -144,6 +141,30 @@
       },
       seed: s, hash, roomIds, roomBounds
     };
+  }
+
+  // 纯函数：同一种子 + 同一房间库 → 完全相同的 def；可达性不通过则确定性换组合重生成
+  function build(seed, lib) {
+    validateLib(lib);
+    const RG = global.RoomGen, on = !!(RG && RG.enabled());
+    if (on) RG.validateLib(lib);
+    const s = (Number(seed) >>> 0) || 1;
+    const tries = on ? RG.MAX_TRIES : 1;
+    let last = null;
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const built = assemble(pickRooms(lib, on ? RG.attemptSeed(s, attempt) : s), lib, s);
+      if (!on) return built;
+      const v = RG.verify(built);
+      built.reachability = {
+        ok: v.ok, reason: v.reason, visited: v.visited, nodes: v.nodes, attempt,
+        maxUpCols: v.envelope ? v.envelope.maxUpCols : 0,
+        maxDxCols: v.envelope ? v.envelope.maxDxCols : 0
+      };
+      if (v.ok) return built;
+      last = built;
+    }
+    throw new Error('深渊房间拼接可达性校验失败：' +
+      (last && last.reachability ? last.reachability.reason : '未知'));
   }
 
   // ===== 独立存储：星尘与最深层数持久，局内增益与快照只作会话态 =====
@@ -218,6 +239,7 @@
     const gain = Math.floor((DUST_ROOM + DUST_DEPTH * run.depth) * mult);
     run.stardustEarned += gain;
     addStardust(gain);
+    if (global.Meta && global.Meta.enabled()) global.Meta.addStardust(gain);
     if (global.AbyssBuffs) global.AbyssBuffs.onRoom(world);
     if (world.addPopup) world.addPopup(world.player.x + 6, world.player.y - 16, '第 ' + run.depth + ' 层 +' + gain + ' 星尘', '#ffe066');
     return gain;
@@ -260,6 +282,7 @@
       gain = DUST_CLEAR * mult;
       s.stardust += gain;
       if (run) run.stardustEarned += gain;
+      if (global.Meta && global.Meta.enabled()) global.Meta.addStardust(gain);
     }
     saveStore(s);
     const out = {

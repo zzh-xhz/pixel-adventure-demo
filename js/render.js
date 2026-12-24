@@ -18,6 +18,18 @@
     phaseB: { sky: '#2a2350', far: '#3a2f68', hill: '#5a4a8c', hill2: '#463a74', bush: '#6a58a0', cloud: '#b7a8e0', g: '#8c7ec4', G: '#504490', p: '#6a5a9c', P: '#392c60', h: '#a99ad8', b: '#7a60b0', B: '#402c70', s: '#a8a0d0', S: '#645c94', H: '#e0d8ff', t: '#3aa0c0', T: '#1b5a80', l: '#8ce8ff', c: '#ffd84d', C: '#fff4a8', d: '#a88020', x: '#7a6a9c', X: '#3e3260', a: '#5cb0ff', A: '#c0e4ff', v: '#ff6a2c', k: '#14102c' }
   };
 
+  // 只读外观覆盖：激活的皮肤/主题色来自 Meta 的独立账本，不进入任何物理与数值逻辑。
+  // 离屏瓦片缓存键必须带上激活主题 id，否则换主题后旧缓存不会失效（与双界主题同一个坑）。
+  function activeThemeId() {
+    return (global.Meta && global.Meta.enabled()) ? (global.Meta.active().theme || '') : '';
+  }
+  function themeOf(name) {
+    const base = THEMES[name] || THEMES.grass;
+    const over = (global.Meta && global.Meta.enabled()) ? global.Meta.themePalette(name) : null;
+    return over && Object.keys(over).length ? Object.assign({}, base, over) : base;
+  }
+  function themeKey(name) { return name + '|' + activeThemeId(); }
+
   // 16x16 像素瓦片矩阵：'.' 为透明，其余字符查主题调色板
   const ART = {
     groundTop: [
@@ -319,28 +331,29 @@
   const tileCache = {};
   function getTileCanvas(theme, key) {
     if (typeof document === 'undefined') return null;
-    if (!tileCache[theme]) tileCache[theme] = {};
-    if (tileCache[theme][key]) return tileCache[theme][key];
+    const cacheKey = themeKey(theme);
+    if (!tileCache[cacheKey]) tileCache[cacheKey] = {};
+    if (tileCache[cacheKey][key]) return tileCache[cacheKey][key];
     const art = ART[key];
     if (!art) return null;
-    const pal = THEMES[theme] || THEMES.grass;
+    const pal = themeOf(theme);
     const cv = document.createElement('canvas');
     cv.width = 16; cv.height = 16;
     const c = cv.getContext('2d');
     drawArt(c, art, pal, 0, 0, 1, false);
-    tileCache[theme][key] = cv;
+    tileCache[cacheKey][key] = cv;
     return cv;
   }
 
   function blitTile(ctx, theme, key, x, y) {
     const cached = getTileCanvas(theme, key);
     if (cached) ctx.drawImage(cached, Math.round(x), Math.round(y));
-    else drawArt(ctx, ART[key] || [], THEMES[theme] || THEMES.grass, x, y, 1, false);
+    else drawArt(ctx, ART[key] || [], themeOf(theme), x, y, 1, false);
   }
 
   function drawBackground(ctx, theme, cam, frame) {
     const name = theme === 'water' ? 'water' : theme;
-    const p = THEMES[name] || THEMES.grass;
+    const p = themeOf(name);
     rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, p.sky);
     if (name === 'water') {
       rect(ctx, 0, 80, E.WIDTH, E.HEIGHT - 80, 'rgba(20,80,160,.35)');
@@ -439,7 +452,7 @@
       if (b.col === c && b.row === r) bumpY = -Math.sin((b.t / 10) * Math.PI) * 5;
     }
     const by = y + bumpY;
-    const p = THEMES[theme] || THEMES.grass;
+    const p = themeOf(theme);
 
     switch (tile) {
       case '#': blitTile(ctx, theme, world.map.get(c, r - 1) === '#' ? 'ground' : 'groundTop', x, y); break;
@@ -536,7 +549,9 @@
   function drawCharacter(ctx, id, x, y, w, h, facing, frame, big, opts) {
     opts = opts || {};
     const artSet = CHAR_ART[id] || CHAR_ART.lulu;
-    const pal = CHAR_PALETTE[id] || CHAR_PALETTE.lulu;
+    const base = CHAR_PALETTE[id] || CHAR_PALETTE.lulu;
+    const skin = (global.Meta && global.Meta.enabled()) ? global.Meta.skinPalette() : null;
+    const pal = skin && Object.keys(skin).length ? Object.assign({}, base, skin) : base;
     const set = big ? artSet.big : artSet.small;
     let pose = 0;
     if (opts.jump) pose = 2;
@@ -648,7 +663,7 @@
     const secs = Math.ceil(world.timeLeft / 60);
     const charName = (global.Entities.CHARACTERS[game.save.selectedCharacter] || {}).name || '噜噜';
     rect(ctx, 0, 0, E.WIDTH, 24, 'rgba(8,12,28,.82)');
-    rect(ctx, 0, 23, E.WIDTH, 1, (THEMES[world.def.theme] || THEMES.grass).g);
+    rect(ctx, 0, 23, E.WIDTH, 1, themeOf(world.def.theme).g);
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#000';

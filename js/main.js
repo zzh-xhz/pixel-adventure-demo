@@ -10,9 +10,11 @@
   const Daily = global.Daily;
   const Abyss = global.Abyss;
   const AbyssBuffs = global.AbyssBuffs;
+  const Meta = global.Meta;
+  const Telemetry = global.Telemetry;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v11';
+  const BUILD = 'v12';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -42,6 +44,8 @@
     // 深渊试炼：独立 adapter + 局内增益/房间进度；局面快照只写独立 store
     abyss: { active: false, rooms: null, adapter: null, run: null, built: null,
       result: null, pausedByHide: false },
+    // 局外成长/埋点：内容来自 JSON，账本与事件都在独立 key
+    meta: { ready: false, kind: 'skins', clearArmed: false, lastCombo: 0 },
     perf: { last: 0, samples: [], fps: 60, low: false }
   };
   global.Game = Game;
@@ -181,7 +185,10 @@
       '累计金币 ' + (Game.save.totalCoins || 0) +
       ' · 累计得分 ' + (Game.save.totalScore || 0) +
       ' · 最高连踩 x' + (Game.save.bestCombo || 0) +
-      ' · 再收 ' + toNextLife + ' 枚金币 +1 命');
+      ' · 再收 ' + toNextLife + ' 枚金币 +1 命' +
+      (growthEnabled() ? ' · 星尘 ' + Meta.balance() : '') +
+      (growthEnabled() && Meta.talentKind('titleSlot')
+        ? ' · 称号 ' + (Meta.titleOf(Game.save.bestCombo || 0) || '暂无') : ''));
   }
 
   function renderLevels() {
@@ -291,6 +298,213 @@
     sizeRow.appendChild(sizeLabel);
     sizeRow.appendChild(sizeBtn);
     list.appendChild(sizeRow);
+    renderLocalData();
+  }
+
+  // ===== 局外成长：内容全部来自 meta-content.json，UI 只读独立元账本 =====
+  const GROWTH_KINDS = [
+    { kind: 'skins', label: '皮肤' }, { kind: 'talents', label: '天赋' },
+    { kind: 'roomUnlocks', label: '房间' }, { kind: 'themes', label: '主题色' },
+    { kind: 'titles', label: '称号' }
+  ];
+  function growthEnabled() { return !!(Meta && Meta.enabled() && Telemetry && Telemetry.enabled()); }
+
+  // ===== 只读事件通道：埋点写独立 key，成长目标写独立账本，两者都不碰主存档 =====
+  function modeOf(world) {
+    if (world && world.def) {
+      if (world.def.abyss) return 'abyss';
+      if (world.def.daily) return 'daily';
+    }
+    return 'level';
+  }
+  function gridOf(world) {
+    const p = world && world.player;
+    return { col: p ? Math.floor(p.x / E.TILE) : 0, row: p ? Math.floor(p.y / E.TILE) : 0 };
+  }
+  function switchCount(world) { return (world && world.phase && world.phase.switches) || 0; }
+  function trackStart(world) {
+    if (!world || !Telemetry || !Telemetry.enabled()) return;
+    const g = gridOf(world);
+    Telemetry.resetObserve(switchCount(world));
+    Telemetry.track('levelStart', { mode: modeOf(world), col: g.col, row: g.row });
+    Game.meta.lastStatus = '';
+    Game.meta.lastCombo = 0;
+  }
+  function trackRetry(world) {
+    if (!Telemetry || !Telemetry.enabled()) return;
+    Telemetry.track('retry', { mode: modeOf(world) });
+  }
+  function trackClear(world, time) {
+    if (!Telemetry || !Telemetry.enabled()) return;
+    Telemetry.track('clear', { mode: modeOf(world), time, switches: switchCount(world) });
+    Telemetry.flush();
+  }
+  // 固定步长里唯一的可观测入口：死亡坐标取 dying 首帧，切界/连踩走变化沿
+  function observeWorld(world) {
+    if (!world || !Telemetry || !Telemetry.enabled()) return;
+    const status = world.status || '';
+    if (status === 'dying' && Game.meta.lastStatus !== 'dying') {
+      const g = gridOf(world);
+      Telemetry.track('death', { mode: modeOf(world), col: g.col, row: g.row, switches: switchCount(world) });
+    }
+    Game.meta.lastStatus = status;
+    Telemetry.observe(world);   // 内部同时把切界增量喂给 Meta 每日目标
+    if (Meta && Meta.enabled()) {
+      const combo = world.maxCombo || 0;
+      if (combo > Game.meta.lastCombo) Meta.onEvent('combo', combo);
+      Game.meta.lastCombo = combo;
+    }
+  }
+  // 房间池受解锁与内容 JSON 标签约束；深渊库必须保持 12 房，故只作用于每日
+  function dailyLib() {
+    const lib = Game.daily.rooms;
+    return (Meta && growthEnabled() && typeof Meta.roomLib === 'function')
+      ? Meta.roomLib(lib, Daily && Daily.ROOM_COUNT ? Daily.ROOM_COUNT : 3) : lib;
+  }
+
+  function roomLabel(id) {
+    const libs = [Game.daily.rooms, Game.abyss.rooms];
+    for (const lib of libs) {
+      const r = lib && lib.rooms && lib.rooms.find((x) => x.id === id);
+      if (r) return '难度 ' + r.difficulty + ' · ' + r.mechanic + ' · ' + r.length +
+        ' · 入/出 ' + r.entry + '/' + r.exit;
+    }
+    return '';
+  }
+
+  function renderGrowth() {
+    if (!growthEnabled()) return;
+    const c = Meta.getContent();
+    const g = Meta.goals();
+    setText('growth-sub', '星尘 ' + Meta.balance() + ' · 唯一解锁货币' +
+      (c ? '' : '（内容加载中）'));
+    const hint = Meta.talentLevel('goalHint') > 0;
+    setText('growth-goals', '每日小目标 ' + g.date + '\n' + g.list.map((x) =>
+      x.name + ' · ' + (hint ? x.progress + '/' + x.target : (x.done ? '达成' : '未达成')) +
+      (x.claimed ? ' · 已领 +' + x.reward + ' 星尘' : '')).join('\n'));
+
+    const tabs = $('growth-tabs');
+    if (tabs) {
+      tabs.innerHTML = '';
+      for (const k of GROWTH_KINDS) {
+        const b = document.createElement('button');
+        b.className = 'btn' + (Game.meta.kind === k.kind ? ' on' : '');
+        b.textContent = k.label;
+        b.addEventListener('click', () => { Game.meta.kind = k.kind; renderGrowth(); });
+        tabs.appendChild(b);
+      }
+    }
+    const list = $('growth-list');
+    if (list) {
+      list.innerHTML = '';
+      const items = c && c[Game.meta.kind] ? c[Game.meta.kind] : [];
+      const kind = Game.meta.kind;
+      const activeKind = kind === 'skins' ? 'skins' : (kind === 'themes' ? 'themes' : (kind === 'titles' ? 'titles' : ''));
+      const activeId = activeKind ? Meta.active()[kind === 'skins' ? 'skin' : (kind === 'themes' ? 'theme' : 'title')] : '';
+      for (const it of items) {
+        const lv = kind === 'talents' ? Meta.talentLevel(it.id) : 0;
+        const owned = kind === 'talents' ? lv > 0 : Meta.isUnlocked(kind, it.id);
+        const full = kind === 'talents' && lv >= it.maxLevel;
+        const row = document.createElement('div');
+        row.className = 'growth-item' + (owned ? ' owned' : '');
+        const name = document.createElement('span');
+        name.className = 'g-name';
+        name.textContent = it.name +
+          (kind === 'titles' ? '（x' + it.comboAt + ' 连踩）' : '') +
+          (kind === 'talents' ? ' Lv' + lv + '/' + it.maxLevel : '');
+        const desc = document.createElement('span');
+        desc.className = 'g-desc';
+        desc.textContent = it.desc ||
+          (kind === 'roomUnlocks' && Meta.talentLevel('roomPreview') ? roomLabel(it.id) :
+            (kind === 'roomUnlocks' ? '解锁后加入房间模块池' : ''));
+        name.appendChild(desc);
+        const btn = document.createElement('button');
+        if (kind === 'roomUnlocks') {
+          btn.textContent = owned ? '已解锁' : it.cost + ' 星尘';
+          btn.disabled = owned;
+        } else if (activeId === it.id && owned) {
+          btn.textContent = '使用中';
+          btn.disabled = true;
+        } else if (kind === 'talents') {
+          btn.textContent = full ? '已满级' : '升级 ' + it.cost * (lv + 1);
+          btn.disabled = full;
+        } else {
+          btn.textContent = owned ? '启用' : it.cost + ' 星尘';
+        }
+        btn.addEventListener('click', () => {
+          if (owned && kind !== 'talents') {
+            Meta.setActive(kind, it.id);
+            toast('已启用 ' + it.name, 1200);
+          } else {
+            const r = Meta.unlock(kind, it.id);
+            toast(r.ok ? ('解锁成功 · -' + r.cost + ' 星尘') : r.reason, 1600);
+          }
+          renderGrowth();
+          renderMenu();
+        });
+        row.appendChild(name); row.appendChild(btn);
+        list.appendChild(row);
+      }
+    }
+    setText('growth-title', Meta.talentKind('titleSlot')
+      ? '当前称号：' + (Meta.titleOf(Game.save.bestCombo || 0) || '暂无') : '');
+  }
+
+  // 「查看本地数据」：只读各独立 key 体量与聚合，不上传、不联网
+  function renderLocalData() {
+    const v = $('local-data-view');
+    if (!v || !Telemetry) return;
+    v.innerHTML = '';
+    const s = Telemetry.summary();
+    const lines = [
+      '本地埋点（不上传、不联网）',
+      '主存档 ' + s.mainKey + ' · ' + s.mainBytes + ' 字节 · 不受清除影响'
+    ];
+    for (const k of s.keys) lines.push(k.key + ' · ' + k.bytes + ' 字节');
+    lines.push('事件 ' + s.events + ' 条 · 开始 ' + s.totals.starts + ' · 死亡 ' + s.totals.deaths +
+      ' · 重试 ' + s.totals.retries + ' · 通关 ' + s.totals.clears +
+      ' · 切界 ' + s.totals.switches + ' · 三选一 ' + s.totals.choices);
+    // 「热区洞察」只改查看粒度与条数，不进入任何玩法判定
+    const lv = growthEnabled() ? Meta.talentLevel('heatmap') : 0;
+    const heat = (lv > 0
+      ? Telemetry.heat(Math.max(1, Telemetry.HEAT_COLS - lv * 2))
+      : s.heat).slice(0, 3 + lv);
+    lines.push(heat.length ? '死亡热区 ' + heat.map((h) => h.bucket + '×' + h.count).join('  ') : '死亡热区 暂无');
+    for (const text of lines) {
+      const row = document.createElement('div');
+      row.className = 'daily-row';
+      row.textContent = text;
+      v.appendChild(row);
+    }
+  }
+
+  // 两次确认后清除：只清局外与两种模式的独立 key
+  function clearLocalData() {
+    if (!Game.meta.clearArmed) {
+      Game.meta.clearArmed = true;
+      setText('btn-localdata-clear', '确认清除？');
+      toast('再点一次确认清除（主存档保留）', 2400);
+      setTimeout(() => {
+        Game.meta.clearArmed = false;
+        setText('btn-localdata-clear', '清除本地数据');
+      }, 4000);
+      return;
+    }
+    Game.meta.clearArmed = false;
+    setText('btn-localdata-clear', '清除本地数据');
+    if (!Telemetry) return;
+    const r = Telemetry.clearLocalData();
+    Game.meta.lastStatus = '';
+    Game.meta.lastCombo = 0;
+    leaveDaily(); leaveAbyss();
+    Audio.stopBgm();
+    // 若从暂停中的每日/深渊进入设置，清除会结束该局；返回时回主菜单，避免停在无 World 的暂停态
+    Game.prevState = 'menu';
+    Game.state = 'settings';
+    showScreen('screen-settings');
+    renderLocalData();
+    renderGrowth();
+    toast('已清除 ' + r.cleared.length + ' 项局外/模式数据，主存档保留', 2600);
   }
 
   // ===== 每日挑战：独立 game adapter，World 拿不到 Game/Game.save，主存档零写入 =====
@@ -311,7 +525,7 @@
     const sub = $('daily-sub'), stats = $('daily-stats'), board = $('daily-board'), cmp = $('daily-compare');
     if (!Daily || !sub || !stats || !board || !cmp) return;
     const info = Daily.info();
-    const built = Game.daily.rooms ? Daily.build(info.date, Game.daily.rooms) : null;
+    const built = Game.daily.rooms ? Daily.build(info.date, dailyLib()) : null;
     sub.textContent = info.date + ' · 种子 ' + info.seed + (built ? ' · 关卡 ' + built.hash : ' · 房间加载中');
     const r = info.record;
     stats.textContent =
@@ -352,13 +566,14 @@
     if (!Daily || !Daily.enabled()) { toast('每日挑战未启用'); return; }
     if (!Game.daily.rooms) { toast('房间数据加载中，请稍候', 1600); return; }
     const info = Daily.info();
-    const built = Daily.build(info.date, Game.daily.rooms);
+    const built = Daily.build(info.date, dailyLib());
     const adapter = makeDailyAdapter();
     Game.daily.active = true;
     Game.daily.adapter = adapter;
     Game.daily.built = built;
     Game.daily.result = null;
     Game.world = new Entities.World(built.def, adapter, null);
+    trackStart(Game.world);
     Game.state = 'playing';
     E.Input.releaseAll();
     showScreen(null);
@@ -383,6 +598,7 @@
     }
     const cp = a.save.checkpoint;
     if (Game.world && typeof Game.world.respawnAt === 'function') {
+      trackRetry(Game.world);
       Game.world.respawnAt(cp);
       E.Input.releaseAll();
       toast(cp ? '回到检查点' : '重新出发', 1400);
@@ -393,12 +609,19 @@
     Audio.stopBgm();
     Audio.play('clear');
     const res = Daily.settle(world);
+    trackClear(world, res.time);
+    let goalReward = 0;
+    if (Meta && Meta.enabled()) {
+      const g = Meta.onEvent('clear', 1);
+      if (g && g.reward) goalReward = g.reward;
+    }
     Game.daily.result = res;
     leaveDaily();
     Game.state = 'daily';
     renderDaily();
     showScreen('screen-daily');
-    toast('挑战完成 ' + res.time + 's · +' + res.gain + ' 星尘', 2600);
+    toast('挑战完成 ' + res.time + 's · +' + res.gain + ' 星尘' +
+      (goalReward ? ' · 每日目标 +' + goalReward : ''), 2600);
   }
 
   // ===== 深渊试炼：独立 game adapter，World 拿不到 Game/Game.save =====
@@ -531,6 +754,7 @@
     Game.abyss.result = null;
     Game.abyss.pausedByHide = false;
     Game.world = world;
+    trackStart(world);
     Game.state = 'playing';
     E.Input.releaseAll();
     setText('btn-resume', '继续游戏');
@@ -543,6 +767,7 @@
   }
 
   function abyssDead() {
+    if (Telemetry && Telemetry.enabled()) Telemetry.flush();
     const res = Abyss.settle(Game.world, true);
     Game.abyss.result = res;
     leaveAbyss();
@@ -556,6 +781,7 @@
   function abyssClear(world) {
     Audio.stopBgm();
     Audio.play('clear');
+    trackClear(world, Math.round((world.frame || 0) / 6) / 10);
     const res = Abyss.settle(world, false);
     Game.abyss.result = res;
     leaveAbyss();
@@ -579,6 +805,9 @@
   function chooseBuff(id) {
     if (Game.state !== 'buff' || !Game.abyss.active || !Game.world) return;
     if (!AbyssBuffs || !AbyssBuffs.apply(Game.world, id)) return;
+    if (Telemetry && Telemetry.enabled()) Telemetry.track('buffChoice', {
+      mode: 'abyss', id, switches: switchCount(Game.world)
+    });
     Game.abyss.run.event = null;
     Game.state = 'playing';
     E.Input.releaseAll();
@@ -632,6 +861,7 @@
     Game.save.checkpoint = checkpoint || null;
     persist();
     Game.world = new Entities.World(Levels[idx], Game, checkpoint);
+    trackStart(Game.world);
     Game.state = 'playing';
     E.Input.releaseAll();
     showScreen(null);
@@ -647,6 +877,7 @@
     if (Game.state !== 'playing') return;
     // 深渊暂停即落一次局面快照：手动暂停与切后台都走同一条保存链路
     if (Game.abyss.active && Game.world) Abyss.writeSnapshot(Game.world);
+    if (Telemetry && Telemetry.enabled()) Telemetry.flush();
     Game.state = 'paused';
     E.Input.releaseAll();
     Audio.stopBgm();
@@ -690,6 +921,7 @@
       const cp = Game.save.checkpoint;
       // 不重建 World：回到最近检查点，关内已吃金币/星币/机关进度不清空
       if (Game.world && typeof Game.world.respawnAt === 'function') {
+        trackRetry(Game.world);
         Game.world.respawnAt(cp);
         E.Input.releaseAll();
         toast(cp ? '回到检查点，关内进度保留' : '重新出发，关内进度保留', 1600);
@@ -708,6 +940,7 @@
     const idx = Game.levelIndex;
     // timeLeft 单位为帧；/6 得十分之一秒，/10 得秒，保证 parTimeSec 判定用真实秒数
     const elapsed = Math.round((world.def.time * 60 - world.timeLeft) / 6) / 10;
+    trackClear(world, elapsed);
     const par = world.def.parTimeSec || 300;
     const coinFlags = (world.mech && world.mech.starCoins || []).map((s) => !!s.got);
     const gotCoins = coinFlags.filter(Boolean).length;
@@ -825,6 +1058,13 @@
       toast('已收录分享记录：' + rec.time + 's');
     });
     onClick('btn-levels-back', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-growth', () => {
+      if (!growthEnabled()) { toast('局外成长未启用'); return; }
+      Game.state = 'growth'; renderGrowth(); showScreen('screen-growth');
+    });
+    onClick('btn-growth-back', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-localdata-view', renderLocalData);
+    onClick('btn-localdata-clear', clearLocalData);
     onClick('btn-settings', () => { Game.prevState = 'menu'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
     onClick('btn-pause-settings', () => { Game.prevState = 'paused'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
     onClick('btn-settings-back', () => {
@@ -853,6 +1093,7 @@
     onClick('pause-btn', pauseGame);
     onClick('btn-resume', resumeGame);
     onClick('btn-restart', () => {
+      trackRetry(Game.world);
       if (Game.abyss.active) startAbyss(false);
       else if (Game.daily.active) startDaily();
       else startLevel(Game.levelIndex, null);
@@ -861,11 +1102,12 @@
     onClick('btn-pause-menu', () => { leaveDaily(); leaveAbyss(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
     onClick('btn-next', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
-    onClick('btn-clear-retry', () => startLevel(Game.levelIndex, null));
+    onClick('btn-clear-retry', () => { trackRetry(Game.world); startLevel(Game.levelIndex, null); });
     onClick('btn-clear-levels', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
     onClick('btn-clear-menu', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
     onClick('btn-gameover-continue', () => {
+      trackRetry(Game.world);
       Game.save.lives = 3;
       persist();
       startLevel(Game.save.currentLevel, Game.save.checkpoint);
@@ -884,6 +1126,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         E.Input.releaseAll();
+        if (Telemetry && Telemetry.enabled()) Telemetry.flush();
         if (Game.state === 'playing') {
           if (Game.abyss.active) autoPauseAbyss();
           else persist();
@@ -893,6 +1136,7 @@
       }
     });
     global.addEventListener('pagehide', () => {
+      if (Telemetry && Telemetry.enabled()) Telemetry.flush();
       if (Game.abyss.active && Game.world) Abyss.writeSnapshot(Game.world);
       else if (Game.state === 'playing') persist();
     });
@@ -942,6 +1186,7 @@
         if (Game.state === 'playing' && Game.world) {
           try {
             Game.world.update(E.Input);
+            observeWorld(Game.world);
             if (Game.abyss.active) handleAbyssEvent();
             syncFireButton();
           } catch (e) {
@@ -991,6 +1236,17 @@
         if (Game.state === 'levels') renderLevels();
       }).catch((e) => {
         toast('关卡数据加载失败：' + ((e && e.message) || e) + '，请联网刷新', 6000);
+      });
+    }
+    // 局外成长内容异步就绪：失败只影响成长面板，不阻塞主流程
+    if (Meta && Meta.enabled()) {
+      Meta.loadContent().then(() => {
+        Game.meta.ready = true;
+        if (Game.state === 'growth') renderGrowth();
+        if (Game.state === 'daily') renderDaily();
+        renderMenu();
+      }).catch((e) => {
+        toast('成长内容加载失败：' + ((e && e.message) || e), 4000);
       });
     }
     // 房间模块库异步就绪；失败只影响各自模式，不阻塞主流程

@@ -90,11 +90,8 @@
     ].join('|'));
   }
 
-  // 纯函数：同一日期 + 同一房间库 → 完全相同的运行时 def
-  function build(date, lib) {
-    validateLib(lib);
-    const seed = seedOf(date);
-    const rooms = pickRooms(lib, seed);
+  // 拼接一次房间组合；build 负责校验失败后确定性重生成
+  function assemble(rooms, lib, date, seed) {
     const rows = lib.rows;
     const cols = rooms.reduce((a, r) => a + r.cols, 0);
     const grid = Array.from({ length: rows }, () => Array(cols).fill('.'));
@@ -133,6 +130,30 @@
       },
       seed, hash, roomIds, date
     };
+  }
+
+  // 纯函数：同一日期 + 同一房间库 → 完全相同的 def；可达性不通过则确定性换组合重生成
+  function build(date, lib) {
+    validateLib(lib);
+    const RG = global.RoomGen, on = !!(RG && RG.enabled());
+    if (on) RG.validateLib(lib);
+    const seed = seedOf(date);
+    const tries = on ? RG.MAX_TRIES : 1;
+    let last = null;
+    for (let attempt = 0; attempt < tries; attempt++) {
+      const built = assemble(pickRooms(lib, on ? RG.attemptSeed(seed, attempt) : seed), lib, date, seed);
+      if (!on) return built;
+      const v = RG.verify(built);
+      built.reachability = {
+        ok: v.ok, reason: v.reason, visited: v.visited, nodes: v.nodes, attempt,
+        maxUpCols: v.envelope ? v.envelope.maxUpCols : 0,
+        maxDxCols: v.envelope ? v.envelope.maxDxCols : 0
+      };
+      if (v.ok) return built;
+      last = built;
+    }
+    throw new Error('每日房间拼接可达性校验失败：' +
+      (last && last.reachability ? last.reachability.reason : '未知'));
   }
 
   // ===== 独立存储：只用 KEY，不读不写主存档 =====
@@ -249,6 +270,8 @@
     s.records[today] = rec;
     s.stardust += gain;
     saveStore(s);
+    // 星尘唯一账本在 meta：每日成绩仍留在独立 store，货币只汇入一处
+    if (global.Meta && global.Meta.enabled()) global.Meta.addStardust(gain);
     return {
       date: today, time, combo, switches, gain,
       seed: rec.seed, hash: rec.hash, record: rec,

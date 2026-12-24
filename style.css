@@ -190,6 +190,25 @@ h2 { font-size: clamp(16px, 4vw, 26px); color: #ffd84d; margin-bottom: 10px; }
 }
 #abyss-combo { color: #7ef08e; font-weight: 700; }
 
+/* 局外成长：分类标签与解锁行；本地数据只读视图 */
+#growth-tabs { flex-wrap: wrap; }
+#growth-tabs .btn { flex: 0 1 auto; font-size: clamp(9px, 2vw, 12px); padding: 5px 8px; }
+#growth-tabs .btn.on { border-color: #ffd84d; background: rgba(255,216,77,.18); }
+.growth-item { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.06);
+  font-size: clamp(9px, 2vw, 12px); color: #c8d2f0; }
+.growth-item.owned { background: rgba(126,240,142,.12); }
+.growth-item .g-name { flex: 1 1 auto; text-align: left; }
+.growth-item .g-desc { display: block; font-size: clamp(8px, 1.7vw, 10px); color: #96a6d0; }
+.growth-item button { flex: 0 0 auto; padding: 3px 9px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff;
+  font-size: clamp(9px, 2vw, 11px); font-weight: 700; }
+.growth-item button:disabled { opacity: .4; cursor: not-allowed; }
+#growth-goals { color: #d8e0ff; }
+#local-data-view { max-height: 22vh; text-align: left; }
+#local-data-view:empty { display: none; }
+#growth-title { color: #7ef08e; font-weight: 700; }
+
 #rotate-hint {
   position: absolute; inset: 0; z-index: 40;
   background: rgba(8,12,28,.88); display: flex; align-items: center; justify-content: center;

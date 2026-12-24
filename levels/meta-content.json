@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "skins": [
+    { "id": "classic", "name": "原色", "desc": "初始配色", "cost": 0, "palette": {} },
+    { "id": "mint", "name": "薄荷", "desc": "清爽的薄荷绿主色", "cost": 60, "palette": { "r": "#3fbf88", "R": "#1c7c56", "b": "#3aa8c8", "B": "#1c6c88" } },
+    { "id": "amber", "name": "琥珀", "desc": "暖橙配色", "cost": 60, "palette": { "r": "#f0a03c", "R": "#b06418", "b": "#c8563c", "B": "#8c301e" } },
+    { "id": "dusk", "name": "暮紫", "desc": "冷紫夜色", "cost": 90, "palette": { "r": "#9c7ce8", "R": "#6448b0", "b": "#4a6ad0", "B": "#2c408c", "y": "#ffe9a8" } }
+  ],
+  "talents": [
+    { "id": "goalHint", "name": "目标提示", "desc": "成长面板常驻显示每日 3 个小目标进度", "cost": 40, "maxLevel": 1, "kind": "goalHint" },
+    { "id": "heatmap", "name": "热区洞察", "desc": "本地数据里显示更细的死亡热区分桶（仅查看粒度）", "cost": 60, "maxLevel": 3, "kind": "heatmap" },
+    { "id": "roomPreview", "name": "房间预告", "desc": "成长面板显示房间模块的难度与机关标签", "cost": 50, "maxLevel": 1, "kind": "roomPreview" },
+    { "id": "titleSlot", "name": "称号栏", "desc": "主菜单显示当前连踩称号", "cost": 80, "maxLevel": 1, "kind": "titleSlot" }
+  ],
+  "themes": [
+    { "id": "grassDusk", "name": "暮色绿野", "target": "grass", "cost": 90, "colors": { "sky": "#f0b072", "far": "#ffd09a", "hill": "#8c9a48", "hill2": "#6c7a34", "cloud": "#ffe8c8" } },
+    { "id": "caveFrost", "name": "霜蓝洞窟", "target": "cave", "cost": 90, "colors": { "sky": "#16283c", "far": "#1e3a56", "hill": "#2c4a68", "hill2": "#223c58", "cloud": "#7ea8c8" } },
+    { "id": "skyDawn", "name": "晨曦云港", "target": "sky", "cost": 110, "colors": { "sky": "#ffc0d0", "far": "#ffe0e8", "hill": "#d8c0f0", "hill2": "#b8a0e0", "cloud": "#fff4f8" } }
+  ],
+  "titles": [
+    { "id": "combo5", "name": "连踩新手", "comboAt": 5, "cost": 50 },
+    { "id": "combo10", "name": "连踩达人", "comboAt": 10, "cost": 90 },
+    { "id": "combo20", "name": "连踩宗师", "comboAt": 20, "cost": 150 }
+  ],
+  "roomUnlocks": [
+    { "id": "G2", "cost": 70 },
+    { "id": "G6", "cost": 70 },
+    { "id": "A2", "cost": 90 },
+    { "id": "B3", "cost": 110 },
+    { "id": "C1", "cost": 130 }
+  ],
+  "dailyGoals": [
+    { "id": "clear", "name": "完成 1 次挑战", "kind": "clear", "target": 1, "reward": 12 },
+    { "id": "combo", "name": "达成 x5 连踩", "kind": "combo", "target": 5, "reward": 12 },
+    { "id": "switches", "name": "切界 20 次", "kind": "switches", "target": 20, "reward": 12 }
+  ],
+  "roomPool": {
+    "difficultyMin": 1,
+    "difficultyMax": 5,
+    "mechanics": ["phase", "throw", "moving", "combat"],
+    "lengths": ["short", "mid"]
+  }
+}

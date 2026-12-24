@@ -10,7 +10,10 @@
     LEVEL_JSON: true,        // 12 关独立 JSON + 就绪门禁
     LEVEL_MECHANICS: true,   // 星币 / 扔出物平台 / 相位门 / 弹幕 Boss / 连踩补时
     DAILY_CHALLENGE: true,   // 每日挑战：确定性生成 + 独立存档，置 false 隐藏入口
-    ABYSS_TRIAL: true        // 深渊试炼：12 房拼接 + 局面快照 + 局内增益，置 false 隐藏入口
+    ABYSS_TRIAL: true,       // 深渊试炼：12 房拼接 + 局面快照 + 局内增益，置 false 隐藏入口
+    META_PROGRESSION: true,  // 局外成长：唯一星尘账本 + 纯外观解锁 + 每日小目标
+    ROOM_BFS: true,          // 房间拼接后的跳跃可达性 BFS 校验与确定性重生成
+    TELEMETRY: true          // 本地埋点（不上传、不联网）与死亡热区
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -111,6 +114,18 @@
     abyssStardustMultCap: 4,     // 星尘倍数上限
     abyssAirJumpPerLevel: 1,     // 每层切界返还空中跳预算（每次离地）
     abyssComboTags: ['charge', 'air', 'greed'], // 可辨识 combo 流派标签
+
+    // 局外成长与房间生成器（BFS 用与 Player.update 一致的真实跳跃参数）
+    bfsJumpTakeoffV: -7.15,      // 与 Player.update 起跳初速一致
+    bfsRunSpeed: 3.45,           // 与 Player.update 满跑最大水平速度一致
+    bfsJumpHoldGravityScale: 0.62,
+    bfsDoubleJumpV: -6.15,       // 与 TUNING.DOUBLE_JUMP_V 一致
+    bfsMaxFall: 7.2,
+    bfsMaxFrames: 120,           // 单次跳跃包络模拟上限（帧）
+    bfsRegenTries: 8,            // 校验失败后的确定性重生成次数上限
+    metaMaxEvents: 500,          // 本地埋点事件滚动上限
+    metaHeatBucketCols: 8,       // 死亡热区分桶宽度（格）
+    telemetryFlushEvents: 40,    // 内存缓冲落盘阈值
 
     // 性能降级
     lowFpsThreshold: 45,

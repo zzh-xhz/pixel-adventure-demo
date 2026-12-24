@@ -111,3 +111,15 @@
 - 标定口径要写清楚：死亡从最近检查点复活并固定小体型（排除 `respawnAt` 的 `setBig` 形态差异）得 6/7 通关 199.3–219.1s；严格按游戏行为（复活后大体型）只有 3/7 通关 205.1–205.2s。两种口径都落在 3–5 分钟，但**固定策略机器人无法证明真人可通性**，交付时要如实写为「没做到的部分」。
 - 主存档隔离要测「磁盘逐字节」：深渊全流程前后比对 `pixel-adventure-save-v1` 与 `pixel-adventure-daily-v1` 的字符串；`save.js` 与 `daily.js` 一行不改就是最强证据。星尘逐房落袋（`awardRoom` 直接写独立 store），死亡 `settle` 只清 `run.buffs` 和快照、绝不减星尘，因此进程被回收也不丢已赚收益。
 - 测试桩校准（非代码回归）：`BUILD` 断言随 `?v=11` 更新；DOM 桩的 `addEventListener` 要记录回调才能派发 `visibilitychange`/`pagehide`；`World` 拿到的 adapter 回调会清空 `Game.world`，长时间推进的测试桩要覆盖 `onPlayerDead` 或给机器人加坑沿跳跃，否则 `Game.world.update` 会中途读到 null。
+
+## 局外成长、房间 BFS 与本地埋点（v12）
+- 「后续新增内容只改 JSON」的落地方式是把**内容契约**放进校验器而不是把条目写进逻辑：`meta.js::validateContent` 校验六个内容组 + `dailyGoals` 恰好 3 + 天赋必须带 `maxLevel/kind`，`room-gen.js::validateTags` 校验 `difficulty/mechanic/length/entry/exit` 与行列长度。新增皮肤/天赋/房间只需追加 JSON 条目；专项测试用「逻辑源码里不出现任何内容 id」来证明这条边界没被破坏。
+- 跨模式的元状态必须**独立账本 + 显示字段分离**：`pixel-adventure-meta-v1` 是唯一星尘货币，daily/abyss 结算把 `gain` 汇入 `Meta.addStardust`，各自 store 仍保留 `stardust/records` 供面板展示。别把两个旧账本改成只读汇总再按池扣减，那样清除数据会连带丢掉模式成绩。
+- 「天赋不改变数值平衡」的最硬证据是**同输入双态逐字段比对**：全解锁皮肤/主题色/天赋后跑 240 帧，比较 `player.x/y/vx/vy/jumpsUsed/speedScale/jumpLimit/jumpScale` 与 `world.score/coins`，并比对 `CHARACTERS`、`Config.TUNING` 与同日期关卡哈希。皮肤只在 `render.js::drawCharacter` 覆盖色板（`Object.assign` 到局部 `pal`），主题色用 `themeOf()` 局部覆盖；`getTileCanvas` 的缓存键必须带 `activeThemeId()`，否则换主题后离屏 tile 缓存会串色。
+- 拼接后可达性 BFS 的节点是 `(col,row,realm)`，**可站立格**定义为「本格非实心/非危险且下一格实心」，两界各建一张按列分桶的索引。连边用 `jumpEnvelope()` 按 `Player.update` 同参数（`-7.15` 起跳、`GRAVITY*0.62` 按住跳、`-6.15` 二段、`3.45` 满跑、`MAX_FALL 7.2`）模拟出 `maxUpCols=11 / maxDxCols=18` 的位移上界，再叠加行走与原地/落点切界。切界必须校验目标界同样可站立，否则 BFS 会给出玩家根本落不下的假通路。
+- BFS 失败重生成不能破坏「同日期同输入一致」：`attemptSeed(seed, attempt)` 的 **attempt 0 必须返回原种子**，后续用 `seed ^ imul(attempt+1, 0x9E3779B1)` 派生；换的是房间组合，日期种子与关卡哈希口径不变。实测 v10 每日 7/7、v11 深渊 7/7 哈希与标定全部不变，BFS 一次通过。
+- BFS 验收必须带**负对照**：只跑 100 次随机生成看「失败率 0」无法排除校验恒真；把 `def.grid` 的 15/16 行全挖空后 `RoomGen.reachable` 应返回 `出生点不可站立`。另需检查 `nodes/visited` 与终点旗杆，才算「无死图」证据完整。
+- 房间解锁要真正改变房间池才有意义：`Meta.roomLib(lib, minRooms)` 按 `roomPool` 标签规则过滤，并把 `roomUnlocks` 里的 id 作为**门禁**（未解锁不进池）。`minRooms` 是安全阀——深渊库必须保 12 房，过滤后不足就返回原库，否则 `validateLib` 直接抛错。`dailyLib()` 在 `renderDaily` 与 `startDaily` 用同一个过滤结果，面板显示的哈希才会与实际开局一致。
+- 埋点事件的采集点选在**变化沿**而非每帧：`Telemetry.observe(world)` 比较 `phase.switches`，死亡坐标取 `status==='dying'` 的首帧（死亡动画会把玩家往下抛 75 帧，之后取坐标热区会整体偏移），连踩取 `maxCombo` 增量。事件写内存缓冲，满 `telemetryFlushEvents=40` 或暂停/切后台/结算时 `flush()`，避免 60fps 主循环里写 localStorage。
+- 「清除本地数据」要显式列出被清的 4 个独立 key 并保留 `Save.KEY`，清除前后比对**主存档磁盘字符串逐字节**与 `Save.load().data` 逐字段。若从暂停中的每日/深渊进入设置再清除，`leaveDaily/leaveAbyss` 会置空 `Game.world`，必须把 `Game.prevState` 改成 `menu`，否则返回按钮会停在无 World 的暂停态。
+- 测试桩校准（非代码回归）：DOM 桩的 `localStorage` 要补 `removeItem`，否则 `clearLocalData` 的 try/catch 会静默吞掉移除动作、隔离测试假通过；`BUILD`/`CACHE_NAME`/脚本数断言随 `?v=12`、`pixel-adventure-v13`、18 个脚本更新。v8 时代直接加载 `levels.js` 的 `pa_phase_accept`/`pa_role_test`/`pa_role_ui` 自 v9 关卡 JSON 化后就是空数组，属已知陈旧桩，不计入本轮回归。
