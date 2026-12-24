@@ -376,6 +376,7 @@
       });
       if (!this.flag) this.flag = { col: this.cols - 5, row: 4, x: (this.cols - 5) * T + 6, y: 4 * T };
       if (global.Phase) global.Phase.attach(this);
+      if (global.Mechanics) global.Mechanics.attach(this);
       this.cameraX = E.clamp(this.player.x - E.WIDTH * 0.35, 0, Math.max(0, this.cols * T - E.WIDTH));
     }
 
@@ -581,6 +582,32 @@
       this.game.audio.play(isFire ? 'fire' : 'throw');
     }
 
+    // 死亡回到最近检查点：只重置玩家与临时状态，World 不重建，
+    // 已吃金币/星币、检查点、投掷平台、Boss 血量等关内进度全部保留
+    respawnAt(cp) {
+      const spawn = cp || this.def.spawn;
+      const p = this.player;
+      p.x = spawn.col * T;
+      p.y = (spawn.row + 1) * T - p.h;
+      p.vx = 0; p.vy = 0;
+      p.dead = false;
+      p.invuln = P(TU.respawnInvulnFrames, 90);
+      p.onGround = false; p.inWater = false;
+      p.jumpsUsed = 0; p.coyote = 0; p.jumpBuffer = 0; p.jumpHeld = false;
+      p.floatFrames = 0; p.floatBudgetThisAir = FLOAT_FRAMES;
+      p.airJumpRefresh = false; p.airJumpUsedThisAir = 0;
+      p.combo = 0;
+      this.status = 'playing';
+      this.statusTimer = 0;
+      this.hitStop = 0;
+      this.flash = 0;
+      this.stuckFrames = 0;
+      if (this.phase) { this.phase.eject = null; this.phase.hitStun = 0; this.phase.buffer = 0; }
+      if (cp) p.setBig(true, this.map);
+      if (global.Mechanics) global.Mechanics.onRespawn(this);
+      this.cameraX = E.clamp(p.x - E.WIDTH * 0.36, 0, Math.max(0, this.cols * T - E.WIDTH));
+    }
+
     killPlayer() {
       if (this.status !== 'playing') return;
       this.status = 'dying';
@@ -632,6 +659,7 @@
       if (this.timeLeft <= 0) { this.killPlayer(); return; }
 
       this.updatePlatforms();
+      if (global.Mechanics) global.Mechanics.update(this, input);
       this.updateCrumble();
       this.bumps = this.bumps.filter((b) => --b.t > 0);
 
@@ -834,6 +862,7 @@
       const p = this.player;
       for (const b of this.bullets) {
         b.x += b.vx;
+        b.y += b.vy || 0; // 弹幕 Boss 的扇形/天降落弹需要纵向速度
         b.life--;
         if (this.map.isSolid(Math.floor((b.x + 3) / T), Math.floor((b.y + 3) / T))) b.life = 0;
         if (b.life > 0 && E.aabb(b, p)) { p.hurt(this); b.life = 0; }
@@ -935,6 +964,8 @@
     damageBoss() {
       const b = this.boss;
       if (!b || b.dead || b.invuln > 0) return;
+      // 破绽只在指定界暴露；石像守卫须切界绕后，所有伤害来源统一走这里判定
+      if (global.Mechanics && !global.Mechanics.canDamageBoss(this)) return;
       b.hp--;
       b.invuln = 60;
       this.addScore(500, b.x + 12, b.y);

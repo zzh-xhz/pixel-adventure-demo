@@ -6,7 +6,9 @@
     PHASE_SHIFT: true,
     OBJECT_POOL: true,
     PERF_DEGRADE: true,
-    ROLE_COUPLING: true
+    ROLE_COUPLING: true,
+    LEVEL_JSON: true,        // 12 关独立 JSON + 就绪门禁
+    LEVEL_MECHANICS: true    // 星币 / 扔出物平台 / 相位门 / 弹幕 Boss / 连踩补时
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -41,6 +43,27 @@
     shatterRadius: 1,            // 牛牛震碎半径（格）
     shatterTile: 'B',            // brittle 砖
     shatterParticleCount: 6,
+
+    // 关卡 JSON 化后的四章机制
+    starCoinSize: 10,            // 星币绘制边长
+    starCoinRadius: 9,           // 拾取半径
+    throwPlatformTiles: 3,       // 扔出物在另一界生成的平台宽度（格）
+    throwPlatformMax: 8,         // 同屏最多保留的投掷平台数
+    throwPlatformSnap: 16,       // 落点吸附到瓦片
+    windAccel: 0.09,             // 风向区每帧水平加速度
+    windMaxSpeed: 3.2,           // 风区最大水平速度
+    windRadiusCols: 7,           // 风区作用半径（格）
+    gatePeriodFrames: 180,       // A 界切换门周期
+    gatePeriodFramesB: 150,      // B 界切换门周期（与 A 不同步）
+    gateRows: 3,                 // 门柱高度（格）
+    gateGapCols: 2,              // A/B 两扇门的列间距
+    bossBulletPeriod: 90,        // 弹幕 Boss 基础发射间隔
+    bossBulletPeriodFast: 55,    // 高阶段发射间隔
+    bossArenaCols: 20,           // Boss 进入弹幕阶段的触发距离
+    bossStageCount: 3,
+    comboTimeBonusFrames: 120,   // 连踩达标补时（帧）
+    comboBonusAt: 3,             // 触发补时的连踩数
+    respawnInvulnFrames: 90,     // 检查点复活无敌帧
 
     // 性能降级
     lowFpsThreshold: 45,

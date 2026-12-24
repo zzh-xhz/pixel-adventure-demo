@@ -652,7 +652,8 @@
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#000';
-    const line1 = 'SCORE ' + score + '     COINS x' + coins + '     WORLD ' + world.def.world + '     TIME ' + secs;
+    const line1 = 'SCORE ' + score + '     COINS x' + coins + '     WORLD ' + world.def.world +
+      '     TIME ' + secs + (world.mech ? '     ★币 ' + world.mech.gotCount + '/3' : '');
     ctx.fillText(line1, 6, 8);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(line1, 5, 7);
@@ -715,6 +716,8 @@
       rect(ctx, x, pl.y + pl.h - 2, pl.w, 2, '#8c5626');
     }
 
+    // 四章新机制的绘制（星币 / 扔点 / 风向 / Boss 破绽）
+    if (global.Mechanics) global.Mechanics.draw(ctx, world, cam);
     for (const u of world.powerups) drawPowerup(ctx, u, cam, world.frame);
     for (const e of world.enemies) drawEnemy(ctx, e, cam, world.frame);
     if (world.boss && !world.boss.dead) drawBoss(ctx, world.boss, cam, world.frame);

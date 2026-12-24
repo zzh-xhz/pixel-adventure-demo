@@ -1,9 +1,13 @@
-const CACHE_NAME = 'pixel-adventure-v9';
+const CACHE_NAME = 'pixel-adventure-v10';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
-  './js/save.js?v=8', './js/config.js?v=8', './js/audio.js?v=8', './js/engine.js?v=8',
-  './js/phase.js?v=8', './js/role.js?v=8', './js/entities.js?v=8', './js/levels.js?v=8',
-  './js/render.js?v=8', './js/main.js?v=8'
+  './js/save.js?v=9', './js/config.js?v=9', './js/audio.js?v=9', './js/engine.js?v=9',
+  './js/phase.js?v=9', './js/role.js?v=9', './js/entities.js?v=9', './js/level-loader.js?v=9',
+  './js/levels.js?v=9', './js/mechanics.js?v=9', './js/render.js?v=9', './js/main.js?v=9',
+  './levels/level-01.json', './levels/level-02.json', './levels/level-03.json',
+  './levels/level-04.json', './levels/level-05.json', './levels/level-06.json',
+  './levels/level-07.json', './levels/level-08.json', './levels/level-09.json',
+  './levels/level-10.json', './levels/level-11.json', './levels/level-12.json'
 ];
 
 self.addEventListener('install', (e) => {
@@ -41,7 +45,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // 其余静态资源「缓存优先」
+  // 其余静态资源「缓存优先」，12 个关卡 JSON 已在 install 阶段预缓存供离线加载
   e.respondWith(
     caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
       if (res && res.ok) {

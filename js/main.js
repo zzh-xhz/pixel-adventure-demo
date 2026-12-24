@@ -9,7 +9,7 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v8';
+  const BUILD = 'v9';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -33,6 +33,7 @@
     toastTimer: null,
     rotateDismissed: false,
     menuFrame: 0,
+    levelsReady: false,
     perf: { last: 0, samples: [], fps: 60, low: false }
   };
   global.Game = Game;
@@ -165,7 +166,7 @@
     const totalStars = Game.save.stars.reduce((a, b) => a + b, 0);
     const toNextLife = 100 - ((Game.save.totalCoins || 0) % 100);
     setText('menu-save-info',
-      '存档进度：' + lv.world + ' ' + lv.name +
+      '存档进度：' + (lv ? lv.world + ' ' + lv.name : '关卡数据加载中') +
       (Game.save.checkpoint ? '（检查点）' : '') +
       ' · ★ ' + totalStars + '/' + (Levels.length * 3));
     setText('menu-total-info',
@@ -179,6 +180,7 @@
     const grid = $('level-grid');
     if (!grid) return;
     grid.innerHTML = '';
+    if (!Levels.length) return; // 关卡 JSON 未就绪时不渲染旧数据选关格
     Levels.forEach((lv, i) => {
       const cell = document.createElement('button');
       const locked = i > Game.save.unlockedLevel;
@@ -233,7 +235,7 @@
         Audio.setSettings(s);
         if (Game.state === 'playing' && s.bgm) {
           const lv = Levels[Game.levelIndex];
-          Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
+          if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
         }
         renderSettings();
       });
@@ -280,6 +282,8 @@
   }
 
   function startLevel(index, checkpoint) {
+    // 就绪门禁：12 个 JSON 全部加载完成前不允许用旧/空关卡数据开局
+    if (!Game.levelsReady || Levels.length < 12) { toast('关卡数据加载中，请稍候', 1600); return; }
     const idx = E.clamp(index, 0, Levels.length - 1);
     Game.levelIndex = idx;
     Game.attemptDeaths = 0;
@@ -312,7 +316,7 @@
     showScreen(null);
     Audio.ensure();
     const lv = Levels[Game.levelIndex];
-    Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
+    if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
   }
 
   function onCheckpoint(col, row) {
@@ -333,8 +337,14 @@
       showScreen('screen-gameover');
     } else {
       const cp = Game.save.checkpoint;
-      const keepCheckpoint = !!cp;
-      startLevel(Game.levelIndex, keepCheckpoint ? cp : null);
+      // 不重建 World：回到最近检查点，关内已吃金币/星币/机关进度不清空
+      if (Game.world && typeof Game.world.respawnAt === 'function') {
+        Game.world.respawnAt(cp);
+        E.Input.releaseAll();
+        toast(cp ? '回到检查点，关内进度保留' : '重新出发，关内进度保留', 1600);
+      } else {
+        startLevel(Game.levelIndex, null);
+      }
     }
   }
 
@@ -342,13 +352,21 @@
     Audio.stopBgm();
     Audio.play('clear');
     const idx = Game.levelIndex;
-    const coinTarget = Math.max(8, Math.floor(world.def.time / 30));
-    const s1 = 1;
-    const s2 = world.coinsCollected >= coinTarget ? 1 : 0;
-    const s3 = world.timeLeft >= (world.def.time * 60) / 2 ? 1 : 0;
-    const stars = s1 + s2 + s3;
-    Game.save.stars[idx] = Math.max(Game.save.stars[idx], stars);
-    const elapsed = Math.round((world.def.time * 60 - world.timeLeft) / 10) / 10;
+    // timeLeft 单位为帧；/6 得十分之一秒，/10 得秒，保证 parTimeSec 判定用真实秒数
+    const elapsed = Math.round((world.def.time * 60 - world.timeLeft) / 6) / 10;
+    const par = world.def.parTimeSec || 300;
+    const coinFlags = (world.mech && world.mech.starCoins || []).map((s) => !!s.got);
+    const gotCoins = coinFlags.filter(Boolean).length;
+    // 三星 = 三个独立目标：通关 / 集齐 3 枚星币 / parTimeSec 内通关；可跨多次通关累加
+    const earned = [true, gotCoins >= 3, elapsed <= par];
+    const bits = Game.save.starBits && Game.save.starBits[idx]
+      ? Game.save.starBits[idx].slice() : [false, false, false];
+    for (let k = 0; k < 3; k++) if (earned[k]) bits[k] = true;
+    Game.save.starBits[idx] = bits;
+    Game.save.stars[idx] = bits.filter(Boolean).length;
+    Game.save.starCoins[idx] = [0, 1, 2].map((k) =>
+      !!((Game.save.starCoins[idx] || [])[k] || coinFlags[k]));
+    const stars = Game.save.stars[idx];
     const prev = Game.save.bestTimes[idx];
     Game.save.bestTimes[idx] = prev == null ? elapsed : Math.min(prev, elapsed);
     Game.save.coins = Math.min(999999, Game.save.coins + world.coinsCollected);
@@ -364,19 +382,28 @@
     setText('clear-title', idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！');
     setText('clear-stars', '★'.repeat(stars) + '☆'.repeat(3 - stars));
     setText('clear-stats',
-      '本关金币：' + world.coinsCollected + ' / ' + coinTarget + '（' + (s2 ? '达成' : '未达成') + '）\n' +
-      '用时：' + elapsed + 's（半程内 ' + (s3 ? '达成' : '未达成') + '）\n' +
-      '本关得分：' + world.score + ' · 最高连踩 x' + (world.maxCombo || 0) + '\n' +
+      '★ 通关：达成\n' +
+      '★ 星币：' + gotCoins + '/3（' + (earned[1] ? '达成' : '未达成') + '，需切界才可见 1 枚）\n' +
+      '★ 速通：' + elapsed + 's / ' + par + 's（' + (earned[2] ? '达成' : '未达成') + '）\n' +
+      '本关金币 ' + world.coinsCollected + ' · 得分 ' + world.score + ' · 最高连踩 x' + (world.maxCombo || 0) + '\n' +
       '累计金币 ' + (Game.save.totalCoins || 0) + ' · 累计得分 ' + (Game.save.totalScore || 0) +
-      ' · 再收 ' + (100 - ((Game.save.totalCoins || 0) % 100)) + ' 枚 +1 命');
+      ' · 再收 ' + (100 - ((Game.save.totalCoins || 0) % 100)) + ' 枚 +1 命' +
+      (world.def.speedrun && Game.save.speedrunUnlocked ? '\n速通挑战：已解锁' : ''));
     toggleClass('btn-next', 'hidden', idx >= Levels.length - 1);
     Game.state = 'clear';
     showScreen('screen-clear');
   }
 
   function onBossDefeated() {
-    toast('铁甲大王已被击败！快去终点旗杆', 2600);
     Audio.startBgm('castle');
+    const w = Game.world;
+    if (w && w.def && w.def.speedrun && !Game.save.speedrunUnlocked) {
+      Game.save.speedrunUnlocked = true;
+      persist();
+      toast('终局 Boss 已击败 · 速通挑战解锁！', 2800);
+    } else {
+      toast('守卫已被击败！快去终点旗杆', 2600);
+    }
   }
 
   function onMilestone(pct) {
@@ -543,6 +570,24 @@
     ).start();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+    // 关卡 JSON 异步就绪门禁：全部 12 个加载并校验完成后才允许开局
+    if (global.LevelLoader) {
+      global.LevelLoader.load().then((defs) => {
+        Levels.push.apply(Levels, defs);
+        Game.levelsReady = true;
+        // 旧存档的检查点列可能超出新关卡宽度，直接丢弃避免继续冒险卡在旧几何上
+        const cp = Game.save.checkpoint;
+        const lv = Levels[Game.save.currentLevel];
+        if (cp && lv && (cp.col >= lv.cols || cp.row >= lv.rows)) {
+          Game.save.checkpoint = null;
+          persist();
+        }
+        renderMenu();
+        if (Game.state === 'levels') renderLevels();
+      }).catch((e) => {
+        toast('关卡数据加载失败：' + ((e && e.message) || e) + '，请联网刷新', 6000);
+      });
     }
   }
 

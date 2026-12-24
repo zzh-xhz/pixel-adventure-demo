@@ -77,3 +77,17 @@
 - 存档 schema 升版本（v2→v3）时，`/tmp` 测试桩里硬编码的 `version===2`、`?v=7`、脚本数量断言会集体失败——这是**测试工具校准**，不是代码回归；同步更新期望值并保留 v1/v2 旧码导入与 36 星无损验证。
 - 单 grid 架构下「两界同时生效」不需要写两遍：`map.set` 改的是两界共享的 grid 并清 `phaseTiles`，范围扫描用 `map.get` 一次即可。
 - DOM 桩默认把 `addEventListener` 写成 noop，无法实测动态面板；要在桩里存回调并模拟 `btn-levels` 的 click，再检查 `level-grid` 子元素的 `className/textContent`。
+
+## 关卡 JSON 外置与四章机制（v9）
+- `levels.js` 降级为**只导出容器数组**，加载完成后用 `Levels.push.apply(Levels, defs)` 填充同一个数组引用；`main.js` 顶部 `const Levels = global.Levels` 是引用快照，绝不能替换成新数组，否则全局拿到空数组。
+- `fetch` 12 个独立 JSON 后必须有就绪门禁：`Game.levelsReady` + `startLevel` 早退提示；`renderMenu` 对空 `Levels` 显示「加载中」，`renderLevels` 空数组直接返回，避免用旧数据开局。DOM 桩测试要等一次 `setTimeout 0` 让 `boot()` 的 `load().then` 先跑完，否则测试自己再 push 一遍会得到 24 关的**假失败**——这是测试工具校准，不是代码回归。
+- `Phase.attach` 原先用 `phaseSegments.length` 判定是否启用切界；JSON 化后靠 `layerGrid` 的 `A/B` 归属声明双界几何的关卡没有教学段，会被静默关掉切界。启用条件必须同时看 `layerGrid` 是否存在 A/B 格。
+- 三星改成三个独立目标后不能再 `save.stars[idx]=Math.max(old,stars)`：两次各得 2 星会永远停在 2。用 `starBits[12][3]` 位掩码做并集、`stars` 由位数派生；`migrate` 对没有 `starBits` 的 v6 档按「前 n 颗已达成」补全，36 星才一项不差。
+- `world.timeLeft` 单位是**帧**，`parTimeSec` 是**秒**：`frames/6` 得十分之一秒，再 `/10` 得秒。v6 沿用的 `frames/10/10` 只有真实时间的 0.6 倍，拿它和 `parTimeSec` 比会让速通星白送。
+- 「死亡回最近检查点且不清空进度」的最小改法是**不重建 World**：`World.respawnAt(cp)` 只重置玩家坐标/速度/跳跃预算/状态机；`Mechanics.onRespawn` 清空子弹、投掷物、粒子这些临时物，但保留已吃金币、星币、检查点、投掷平台、Boss 血量。`map` 上已打开的砖和机关状态自然保留。
+- 新机制不要往 `World` 里堆字段：全部挂 `world.mech`，对外只留 `attach / update / draw / canDamageBoss / onRespawn / starCoinCount` 几个钩子。Boss 破绽判定要收口在 `damageBoss()` 一处，否则踩踏、火球、星星、滑壳四条伤害路径都要各写一遍。
+- 「扔出的物件在另一界变可站立平台」复用 `world.platforms` 的单向平台结构即可：`range:0` 让 `updatePlatforms` 算出的偏移恒为 0（静止），`layer` 设为投掷时的**另一界**。用「上一帧见过、这一帧消失」追踪投掷物落点，只有 1 帧延迟且不用改碰撞层；记得设数量上限并从 `world.platforms` 里同步移除旧对象。
+- 相位门直接写 `map.grid[r][c]` 与 `map.layerGrid[r][c]`，`attach` 时先缓存原瓦片与原归属，开门时还原；不要用 `map.set`，它会顺手删 `phaseTiles`。A 列与 B 列用不同周期（180/150 帧）+ 不同 offset 才能真正「相位不同步」。
+- 新增 JS 模块必须同步 `index.html` 脚本顺序、`sw.js` ASSETS、`?v=` 与 `CACHE_NAME`；12 个关卡 JSON 也要加入 SW 预缓存，否则离线首次进入会卡在就绪门禁上。
+- 难度曲线**不要拿界专属格数当难度分**：1-2 的顶点通道是 108 个 B 界墙格，会被误判成全章最难。用「敌人 + 危险格/2 + 移动平台×2 + 相位门×2 + Boss×5 + 机关实体 + 换相×2 + 界专属格/20」这类组合分更能反映体感。
+- 自动驾驶可通性脚本的「进度」必须记**最大推进列**：死亡回检查点后玩家会退回起点，用最终位置会误报「只推进 5%」。固定策略机器人无法证明 12 关真人可通性，只能作为冒烟证据，交付时要如实写明。

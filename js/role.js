@@ -27,7 +27,11 @@
     return (cs && cs[id] && cs[id].name) || '噜噜';
   }
 
-  function recommendFor(level) { return RECOMMEND[level && level.id] || 'lulu'; }
+  // JSON 外置后以关卡的 recommendedRole 为准；旧 def 才回退到 v8 映射
+  function recommendFor(level) {
+    const id = level && level.recommendedRole;
+    return CHARACTER_IDS.indexOf(id) >= 0 ? id : (RECOMMEND[level && level.id] || 'lulu');
+  }
 
   // 切界成功时按角色派发解法；回滚与受击硬直不会走到这里
   function onPhaseSuccess(world) {

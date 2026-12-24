@@ -19,8 +19,12 @@
   function attach(world) {
     world.realm = 'A';
     world.map.setRealm('A');
+    // JSON 外置后关卡通过 A/B 归属声明双界几何，不一定再带教学段；两者任一存在即启用切界
+    const hasLayers = !!(world.map.layerGrid && world.map.layerGrid.some((row) =>
+      row && row.some((l) => l === 'A' || l === 'B')));
     world.phase = {
-      enabled: !!(F.PHASE_SHIFT !== false && world.phaseSegments && world.phaseSegments.length),
+      enabled: !!(F.PHASE_SHIFT !== false && (hasLayers ||
+        (world.phaseSegments && world.phaseSegments.length))),
       buffer: 0,          // 预输入缓冲（帧）
       hitStun: 0,         // 受击硬直
       eject: null,         // 冲突推出状态
