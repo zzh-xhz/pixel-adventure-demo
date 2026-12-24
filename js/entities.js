@@ -282,6 +282,8 @@
       this.coinTimer = 0;
       this.progressStep = 0;
       this.maxCombo = 0;
+      this.stuckFrames = 0;
+      this.lastX = 0;
 
       const spawn = checkpoint || levelDef.spawn;
       const px = spawn.col * T;
@@ -654,6 +656,15 @@
 
       const target = E.clamp(p.x - E.WIDTH * 0.36, 0, Math.max(0, this.cols * T - E.WIDTH));
       this.cameraX = E.lerp(this.cameraX, target, 0.14);
+
+      // 卡住自检：长时间无法移动时给出自救提示（避免玩家以为界面失灵）
+      if (Math.abs(p.x - this.lastX) < 0.05) {
+        this.stuckFrames++;
+        if (this.stuckFrames === 480 && this.game.onStuck) this.game.onStuck();
+      } else {
+        this.stuckFrames = 0;
+        this.lastX = p.x;
+      }
     }
 
     updatePlatforms() {

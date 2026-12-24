@@ -9,7 +9,12 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
-  const ctx = $('game').getContext('2d');
+  const canvasEl = $('game');
+  const ctx = canvasEl ? canvasEl.getContext('2d') : null;
+  // 安全 DOM 访问：页面版本与脚本版本不一致时（缓存错配）不得让整个界面瘫痪
+  function setText(id, text) { const el = $(id); if (el) el.textContent = text; }
+  function toggleClass(id, cls, force) { const el = $(id); if (el) el.classList.toggle(cls, force); }
+  function onClick(id, fn) { const el = $(id); if (el) el.addEventListener('click', fn); }
 
   const loaded = Save.load();
   const Game = {
@@ -31,6 +36,7 @@
 
   function toast(msg, ms) {
     const el = $('toast');
+    if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(Game.toastTimer);
@@ -48,10 +54,10 @@
 
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.add('hidden'));
-    if (id) $(id).classList.remove('hidden');
+    if (id) { const el = $(id); if (el) el.classList.remove('hidden'); }
     const playing = Game.state === 'playing';
-    $('touch-controls').classList.toggle('hidden', !playing);
-    $('pause-btn').classList.toggle('hidden', !playing);
+    toggleClass('touch-controls', 'hidden', !playing);
+    toggleClass('pause-btn', 'hidden', !playing);
     syncFireButton();
   }
 
@@ -67,10 +73,12 @@
 
   function resize() {
     const app = $('app');
+    if (!app) return;
     // 竖屏时 #app 经 CSS 旋转，getBoundingClientRect 返回旋转后的外接框，
     // 必须用未旋转的布局尺寸 offsetWidth/offsetHeight 计算画布缩放
     const scale = Math.min(app.offsetWidth / E.WIDTH, app.offsetHeight / E.HEIGHT);
     const stage = $('stage');
+    if (!stage) return;
     stage.style.width = Math.floor(E.WIDTH * scale) + 'px';
     stage.style.height = Math.floor(E.HEIGHT * scale) + 'px';
     stage.style.setProperty('--btn-opacity', Game.save.settings.opacity);
@@ -94,6 +102,7 @@
 
   function renderMenu() {
     const picker = $('char-picker');
+    if (!picker) return;
     picker.innerHTML = '';
     Object.values(Entities.CHARACTERS).forEach((c) => {
       const card = document.createElement('button');
@@ -121,19 +130,20 @@
     const lv = Levels[Game.save.currentLevel] || Levels[0];
     const totalStars = Game.save.stars.reduce((a, b) => a + b, 0);
     const toNextLife = 100 - ((Game.save.totalCoins || 0) % 100);
-    $('menu-save-info').textContent =
+    setText('menu-save-info',
       '存档进度：' + lv.world + ' ' + lv.name +
       (Game.save.checkpoint ? '（检查点）' : '') +
-      ' · ★ ' + totalStars + '/' + (Levels.length * 3);
-    $('menu-total-info').textContent =
+      ' · ★ ' + totalStars + '/' + (Levels.length * 3));
+    setText('menu-total-info',
       '累计金币 ' + (Game.save.totalCoins || 0) +
       ' · 累计得分 ' + (Game.save.totalScore || 0) +
       ' · 最高连踩 x' + (Game.save.bestCombo || 0) +
-      ' · 再收 ' + toNextLife + ' 枚金币 +1 命';
+      ' · 再收 ' + toNextLife + ' 枚金币 +1 命');
   }
 
   function renderLevels() {
     const grid = $('level-grid');
+    if (!grid) return;
     grid.innerHTML = '';
     Levels.forEach((lv, i) => {
       const cell = document.createElement('button');
@@ -159,6 +169,7 @@
 
   function renderSettings() {
     const list = $('settings-list');
+    if (!list) return;
     list.innerHTML = '';
     const s = Game.save.settings;
     const items = [
@@ -276,7 +287,7 @@
     if (Game.save.lives <= 0) {
       Game.state = 'gameover';
       Audio.stopBgm();
-      $('gameover-info').textContent = '本次收集 ' + (Game.world ? Game.world.coinsCollected : 0) + ' 枚金币，再试一次吧！';
+      setText('gameover-info', '本次收集 ' + (Game.world ? Game.world.coinsCollected : 0) + ' 枚金币，再试一次吧！');
       showScreen('screen-gameover');
     } else {
       const cp = Game.save.checkpoint;
@@ -307,15 +318,15 @@
     Game.save.checkpoint = null;
     persist();
 
-    $('clear-title').textContent = idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！';
-    $('clear-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
-    $('clear-stats').textContent =
+    setText('clear-title', idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！');
+    setText('clear-stars', '★'.repeat(stars) + '☆'.repeat(3 - stars));
+    setText('clear-stats',
       '本关金币：' + world.coinsCollected + ' / ' + coinTarget + '（' + (s2 ? '达成' : '未达成') + '）\n' +
       '用时：' + elapsed + 's（半程内 ' + (s3 ? '达成' : '未达成') + '）\n' +
       '本关得分：' + world.score + ' · 最高连踩 x' + (world.maxCombo || 0) + '\n' +
       '累计金币 ' + (Game.save.totalCoins || 0) + ' · 累计得分 ' + (Game.save.totalScore || 0) +
-      ' · 再收 ' + (100 - ((Game.save.totalCoins || 0) % 100)) + ' 枚 +1 命';
-    $('btn-next').classList.toggle('hidden', idx >= Levels.length - 1);
+      ' · 再收 ' + (100 - ((Game.save.totalCoins || 0) % 100)) + ' 枚 +1 命');
+    toggleClass('btn-next', 'hidden', idx >= Levels.length - 1);
     Game.state = 'clear';
     showScreen('screen-clear');
   }
@@ -333,8 +344,13 @@
     toast('累计 ' + total + ' 枚金币！奖励 +1 条命', 2200);
   }
 
+  function onStuck() {
+    toast('卡住了？点右上角 Ⅱ 可暂停并重玩本关', 2600);
+  }
+
   Game.onMilestone = onMilestone;
   Game.onReward = onReward;
+  Game.onStuck = onStuck;
   Game.onCheckpoint = onCheckpoint;
   Game.onPlayerDead = onPlayerDead;
   Game.onLevelClear = onLevelClear;
@@ -342,28 +358,28 @@
   Game.persist = persist;
 
   function wireUI() {
-    $('btn-continue').addEventListener('click', () => startLevel(Game.save.currentLevel, Game.save.checkpoint));
-    $('btn-new').addEventListener('click', () => {
+    onClick('btn-continue', () => startLevel(Game.save.currentLevel, Game.save.checkpoint));
+    onClick('btn-new', () => {
       const keep = { selectedCharacter: Game.save.selectedCharacter, settings: Game.save.settings };
       Game.save = Object.assign(Save.defaults(), keep);
       persist();
       startLevel(0, null);
     });
-    $('btn-levels').addEventListener('click', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    $('btn-levels-back').addEventListener('click', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
-    $('btn-settings').addEventListener('click', () => { Game.prevState = 'menu'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
-    $('btn-pause-settings').addEventListener('click', () => { Game.prevState = 'paused'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
-    $('btn-settings-back').addEventListener('click', () => {
+    onClick('btn-levels', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-levels-back', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-settings', () => { Game.prevState = 'menu'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
+    onClick('btn-pause-settings', () => { Game.prevState = 'paused'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
+    onClick('btn-settings-back', () => {
       Game.state = Game.prevState;
       showScreen(Game.state === 'paused' ? 'screen-pause' : 'screen-menu');
       if (Game.state === 'menu') renderMenu();
     });
-    $('btn-export').addEventListener('click', () => {
+    onClick('btn-export', () => {
       const code = Save.exportCode(Game.save);
       if (global.prompt) global.prompt('复制下方存档码，可在另一台设备导入：', code);
       else toast('当前环境不支持弹窗导出');
     });
-    $('btn-import').addEventListener('click', () => {
+    onClick('btn-import', () => {
       if (!global.prompt) return;
       const code = global.prompt('粘贴存档码：', '');
       if (!code) return;
@@ -376,24 +392,24 @@
       toast('存档导入成功');
     });
 
-    $('pause-btn').addEventListener('click', pauseGame);
-    $('btn-resume').addEventListener('click', resumeGame);
-    $('btn-restart').addEventListener('click', () => startLevel(Game.levelIndex, null));
-    $('btn-pause-levels').addEventListener('click', () => { Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    $('btn-pause-menu').addEventListener('click', () => { Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('pause-btn', pauseGame);
+    onClick('btn-resume', resumeGame);
+    onClick('btn-restart', () => startLevel(Game.levelIndex, null));
+    onClick('btn-pause-levels', () => { Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-pause-menu', () => { Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
-    $('btn-next').addEventListener('click', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
-    $('btn-clear-retry').addEventListener('click', () => startLevel(Game.levelIndex, null));
-    $('btn-clear-levels').addEventListener('click', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    $('btn-clear-menu').addEventListener('click', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-next', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
+    onClick('btn-clear-retry', () => startLevel(Game.levelIndex, null));
+    onClick('btn-clear-levels', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-clear-menu', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
-    $('btn-gameover-continue').addEventListener('click', () => {
+    onClick('btn-gameover-continue', () => {
       Game.save.lives = 3;
       persist();
       startLevel(Game.save.currentLevel, Game.save.checkpoint);
     });
-    $('btn-gameover-menu').addEventListener('click', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
-    $('btn-rotate-dismiss').addEventListener('click', () => { Game.rotateDismissed = true; resize(); });
+    onClick('btn-gameover-menu', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-rotate-dismiss', () => { Game.rotateDismissed = true; resize(); });
 
     global.addEventListener('resize', resize);
     global.addEventListener('orientationchange', () => setTimeout(resize, 120));
@@ -423,24 +439,55 @@
   }
 
   function boot() {
-    E.Input.bind();
-    wireUI();
-    renderMenu();
-    showScreen('screen-menu');
-    resize();
-    if (Game.degraded) toast('浏览器存储不可用，进度不会持久保存', 3000);
+    if (!ctx) {
+      if (document.body) {
+        const tip = document.createElement('p');
+        tip.textContent = '页面加载异常，请刷新重试。';
+        tip.setAttribute('style', 'color:#fff;padding:24px;font:16px sans-serif');
+        document.body.appendChild(tip);
+      }
+      return;
+    }
+    // 全局兜底：任何未捕获异常都不允许把界面搞死
+    global.addEventListener('error', (e) => {
+      if (Game.errorShown) return;
+      Game.errorShown = true;
+      toast('出现异常，已自动恢复（' + ((e && e.message) || '未知') + '）', 2600);
+      setTimeout(() => { Game.errorShown = false; }, 3000);
+    });
+    try {
+      E.Input.bind();
+      wireUI();
+      renderMenu();
+      showScreen('screen-menu');
+      resize();
+      if (Game.degraded) toast('浏览器存储不可用，进度不会持久保存', 3000);
+    } catch (e) {
+      toast('初始化异常：' + ((e && e.message) || e), 3000);
+    }
+    let stepErrors = 0;
     E.createLoop(
       () => {
         if (Game.state === 'playing' && Game.world) {
-          Game.world.update(E.Input);
-          syncFireButton();
+          try {
+            Game.world.update(E.Input);
+            syncFireButton();
+          } catch (e) {
+            stepErrors++;
+            if (stepErrors < 5) toast('本帧异常已跳过', 1200);
+            else if (stepErrors === 5) { Game.state = 'paused'; showScreen('screen-pause'); toast('检测到异常，已暂停', 2400); }
+          }
         }
       },
       () => {
-        if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'clear' || Game.state === 'gameover')) {
-          Render.drawWorld(ctx, Game.world, Game);
-        } else {
-          drawMenuBackdrop();
+        try {
+          if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'clear' || Game.state === 'gameover')) {
+            Render.drawWorld(ctx, Game.world, Game);
+          } else {
+            drawMenuBackdrop();
+          }
+        } catch (e) {
+          // 渲染异常也不应中断主循环
         }
       }
     ).start();

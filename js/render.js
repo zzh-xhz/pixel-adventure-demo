@@ -604,11 +604,11 @@
     const toNext = 100 - (totalCoins % 100);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffd84d';
-    ctx.fillText('累计 ' + totalCoins + ' 金币', E.WIDTH - 6, 7);
+    ctx.fillText('累计 ' + totalCoins + ' 金币', E.WIDTH - 50, 7);
     ctx.fillStyle = '#7ef08e';
-    ctx.fillText('再 ' + toNext + ' 枚 +1 命', E.WIDTH - 6, 17);
-    rect(ctx, E.WIDTH - 96, 20, 90, 2, 'rgba(255,255,255,.18)');
-    rect(ctx, E.WIDTH - 96, 20, Math.round(90 * (1 - toNext / 100)), 2, '#7ef08e');
+    ctx.fillText('再 ' + toNext + ' 枚 +1 命', E.WIDTH - 50, 17);
+    rect(ctx, E.WIDTH - 140, 20, 90, 2, 'rgba(255,255,255,.18)');
+    rect(ctx, E.WIDTH - 140, 20, Math.round(90 * (1 - toNext / 100)), 2, '#7ef08e');
     if (world.coinStreak >= 3) {
       ctx.fillStyle = '#7ef08e';
       ctx.textAlign = 'left';
