@@ -70,9 +70,16 @@ html, body {
   touch-action: none; cursor: pointer; flex: 0 0 auto;
 }
 .tbtn.jump { width: var(--btn-jump, 33px); height: var(--btn-jump, 33px); background: rgba(232, 76, 78, var(--btn-opacity, .68)); border-color: rgba(255,220,220,.8); }
-.tbtn.run, .tbtn.fire { width: var(--btn-small, 24px); height: var(--btn-small, 24px); }
+.tbtn.run, .tbtn.fire, .tbtn.phase { width: var(--btn-small, 24px); height: var(--btn-small, 24px); }
 .tbtn.run { background: rgba(56, 152, 236, var(--btn-opacity, .62)); border-color: rgba(210,235,255,.75); }
 .tbtn.fire { background: rgba(240, 126, 40, var(--btn-opacity, .72)); border-color: rgba(255,224,170,.85); }
+.tbtn.phase { background: rgba(112, 76, 196, var(--btn-opacity, .72)); border-color: rgba(206,180,255,.9); }
+/* 无文字教学：首次靠近双界段时只做一次呼吸高亮，不弹窗、不暂停 */
+.tbtn.phase.hint { animation: phaseHint 1s ease-in-out infinite; }
+@keyframes phaseHint {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(200,168,255,.9), 0 3px 10px rgba(0,0,0,.28); filter: brightness(1); }
+  50% { box-shadow: 0 0 0 5px rgba(200,168,255,.25), 0 3px 10px rgba(0,0,0,.28); filter: brightness(1.5); }
+}
 .tbtn.pressed { transform: scale(.9); filter: brightness(1.35); border-color: #fff; }
 
 /* 界面层 */

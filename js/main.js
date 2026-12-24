@@ -9,7 +9,10 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v6';
+  const BUILD = 'v7';
+  const CFG = global.Config || {};
+  const F = CFG.FEATURES || {};
+  const TU = CFG.TUNING || {};
   const canvasEl = $('game');
   const ctx = canvasEl ? canvasEl.getContext('2d') : null;
   // 安全 DOM 访问：页面版本与脚本版本不一致时（缓存错配）不得让整个界面瘫痪
@@ -29,7 +32,8 @@
     attemptDeaths: 0,
     toastTimer: null,
     rotateDismissed: false,
-    menuFrame: 0
+    menuFrame: 0,
+    perf: { last: 0, samples: [], fps: 60, low: false }
   };
   global.Game = Game;
 
@@ -63,13 +67,42 @@
   }
 
   function syncFireButton() {
-    const btn = $('btn-fire') || document.querySelector('.tbtn.fire');
-    if (!btn) return;
     const playing = Game.state === 'playing';
-    btn.classList.toggle('hidden', !playing);
-    if (!playing) return;
-    const label = Game.world && Game.world.player.fire ? '火' : '扔';
-    if (btn.textContent !== label) btn.textContent = label;
+    const btn = $('btn-fire') || document.querySelector('.tbtn.fire');
+    if (btn) {
+      btn.classList.toggle('hidden', !playing);
+      if (playing) {
+        const label = Game.world && Game.world.player.fire ? '火' : '扔';
+        if (btn.textContent !== label) btn.textContent = label;
+      }
+    }
+    const pb = $('btn-phase');
+    if (pb) {
+      pb.classList.toggle('hidden', !playing);
+      const w = Game.world;
+      // 首次靠近教学段、且尚未切过界时只高亮一次
+      const hint = playing && !!(w && w.phase && w.phase.hintFrames > 0 && w.phase.switches === 0);
+      pb.classList.toggle('hint', hint);
+    }
+  }
+
+  // 帧耗时采样：低于阈值自动降级特效，物理步长不受影响
+  function sampleFps() {
+    const now = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+    if (Game.perf.last) {
+      const dt = now - Game.perf.last;
+      if (dt > 0 && dt < 1000) {
+        const s = Game.perf.samples;
+        s.push(dt);
+        if (s.length > (TU.fpsSampleFrames || 60)) s.shift();
+        if (s.length >= 20) {
+          const avg = s.reduce((a, b) => a + b, 0) / s.length;
+          Game.perf.fps = 1000 / avg;
+          Game.perf.low = F.PERF_DEGRADE !== false && Game.perf.fps < (TU.lowFpsThreshold || 45);
+        }
+      }
+    }
+    Game.perf.last = now;
   }
 
   function resize() {
@@ -482,6 +515,7 @@
         }
       },
       () => {
+        sampleFps();
         try {
           if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'clear' || Game.state === 'gameover')) {
             Render.drawWorld(ctx, Game.world, Game);

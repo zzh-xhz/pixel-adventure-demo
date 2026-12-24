@@ -3,6 +3,11 @@
 
   const E = global.Engine;
   const T = E.TILE;
+  // 手感参数统一来自 Config.TUNING；缺省值仅为无浏览器测试桩独立加载时的兼容
+  const C = global.Config || {};
+  const F = C.FEATURES || {};
+  const TU = C.TUNING || {};
+  const P = (v, d) => (v == null ? d : v);
 
   const CHARACTERS = {
     lulu:   { id: 'lulu',   name: '噜噜', desc: '均衡型 · 经典冒险', accel: 1.00, maxWalk: 1.00, maxRun: 1.00, jump: 1.00, djump: 1.00, breakSmall: false },
@@ -10,16 +15,42 @@
     niuniu: { id: 'niuniu', name: '牛牛', desc: '力量型 · 能顶碎砖', accel: 0.92, maxWalk: 0.96, maxRun: 0.96, jump: 0.97, djump: 0.96, breakSmall: true }
   };
 
-  const GRAVITY = 0.42;
-  const MAX_FALL = 7.2;
-  const WATER_GRAVITY = 0.14;
-  const WATER_MAX_FALL = 2.0;
-  const DOUBLE_JUMP_V = -6.15;   // 二段跳初速度（叠加后总高度约 11 格）
-  const ORB_COOLDOWN = 26;        // 基础投掷冷却
-  const FIRE_COOLDOWN = 12;       // 火球冷却
+  const GRAVITY = P(TU.GRAVITY, 0.42);
+  const MAX_FALL = P(TU.MAX_FALL, 7.2);
+  const WATER_GRAVITY = P(TU.WATER_GRAVITY, 0.14);
+  const WATER_MAX_FALL = P(TU.WATER_MAX_FALL, 2.0);
+  const DOUBLE_JUMP_V = P(TU.DOUBLE_JUMP_V, -6.15);   // 二段跳初速度（叠加后总高度约 11 格）
+  const ORB_COOLDOWN = P(TU.ORB_COOLDOWN, 26);        // 基础投掷冷却
+  const FIRE_COOLDOWN = P(TU.FIRE_COOLDOWN, 12);       // 火球冷却
+  const HIT_STUN = P(TU.phaseHitStunFrames, 12);
 
   function makeParticle(x, y, vx, vy, color, life, size) {
     return { x, y, vx, vy, color, life, maxLife: life, size: size || 2 };
+  }
+
+  // 粒子 / 飘字对象池：只在分配与回收处接入，行为与 v6 一致
+  const particlePool = new E.Pool(
+    () => ({ x: 0, y: 0, vx: 0, vy: 0, color: '#fff', life: 0, maxLife: 1, size: 2 }),
+    (o) => { o.life = 0; o.maxLife = 1; }
+  );
+  const popupPool = new E.Pool(
+    () => ({ x: 0, y: 0, text: '', color: '#fff', life: 0, big: false }),
+    (o) => { o.life = 0; o.text = ''; }
+  );
+
+  function newParticle(x, y, vx, vy, color, life, size) {
+    if (F.OBJECT_POOL === false) return makeParticle(x, y, vx, vy, color, life, size);
+    const o = particlePool.get();
+    o.x = x; o.y = y; o.vx = vx; o.vy = vy; o.color = color;
+    o.life = life; o.maxLife = life; o.size = size || 2;
+    return o;
+  }
+
+  function newPopup(x, y, text, color, life, big) {
+    if (F.OBJECT_POOL === false) return { x, y, text, color, life, big };
+    const o = popupPool.get();
+    o.x = x; o.y = y; o.text = text; o.color = color; o.life = life; o.big = big;
+    return o;
   }
 
   class Player {
@@ -205,11 +236,13 @@
       // 隐藏砖：从下方顶撞时触发（未触发前不实心也不可见）
       if (this.vy < 0 && !this.hitCeiling) world.checkHiddenBlock(this);
 
-      // 安全网：把可能嵌入实心瓦片的角色顶出
-      this.resolveOverlap(world);
+      // 安全网：把可能嵌入实心瓦片的角色顶出。
+      // eject 期间由 phase.js 限速推出，这里一次顶出 16px 会破坏 6px/帧上限
+      if (!(world.phase && world.phase.eject)) this.resolveOverlap(world);
 
-      // 单向移动平台
+      // 单向移动平台（layer 归属由关卡段决定）
       for (const p of world.platforms) {
+        if (p.layer && p.layer !== world.realm && p.layer !== 'both') continue;
         if (this.vy >= 0 && prevBottom <= p.y + 5 && this.y + this.h >= p.y &&
             this.x + this.w > p.x + 2 && this.x < p.x + p.w - 2) {
           this.y = p.y - this.h;
@@ -223,9 +256,11 @@
       else this.anim = 0;
     }
 
-    hurt(world) {
-      if (this.invuln > 0 || this.starTimer > 0 || this.dead) return;
-      world.game.audio.play('hurt');
+  hurt(world) {
+    if (this.invuln > 0 || this.starTimer > 0 || this.dead) return;
+    // 受击硬直期间只缓存切界输入，脱离硬直后自动消费
+    if (world.phase) world.phase.hitStun = HIT_STUN;
+    world.game.audio.play('hurt');
       world.game.audio.haptic(world.game.save.settings.haptic, 25);
       if (this.fire) {
         this.fire = false;
@@ -245,12 +280,16 @@
       this.game = game;
       this.cols = levelDef.cols;
       this.rows = levelDef.rows;
-      this.map = new E.TileMap(this.cols, this.rows, levelDef.grid.map((r) => r.slice()));
+      this.map = new E.TileMap(this.cols, this.rows, levelDef.grid.map((r) => r.slice()), {
+        layerGrid: (levelDef.layerGrid || []).map((r) => r.slice()),
+        phaseTiles: Object.assign({}, levelDef.phaseTiles || {})
+      });
       this.platforms = (levelDef.platforms || []).map((p) => ({
         x: p.x * T, y: p.y * T, w: (p.w || 3) * T, h: 8,
         axis: p.axis || 'x', range: (p.range || 0) * T,
-        speed: p.speed || 0.8, phase: p.phase || 0, dx: 0, dy: 0
+        speed: p.speed || 0.8, phase: p.phase || 0, layer: p.layer || 'both', dx: 0, dy: 0
       }));
+      this.phaseSegments = levelDef.phaseSegments || [];
       this.warps = (levelDef.warps || []).map((w) => ({ ...w, cooldown: 0 }));
       this.hiddenContents = levelDef.hiddenContents || {};
       this.brickCoins = new Map();
@@ -306,6 +345,7 @@
         else if (tile === 'O') { this.brickCoins.set(c + ',' + r, 10); }
       });
       if (!this.flag) this.flag = { col: this.cols - 5, row: 4, x: (this.cols - 5) * T + 6, y: 4 * T };
+      if (global.Phase) global.Phase.attach(this);
       this.cameraX = E.clamp(this.player.x - E.WIDTH * 0.35, 0, Math.max(0, this.cols * T - E.WIDTH));
     }
 
@@ -347,13 +387,13 @@
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const s = (0.5 + Math.random()) * (speed || 1.6);
-        this.particles.push(makeParticle(x, y, Math.cos(a) * s, Math.sin(a) * s - 1.2,
+        this.particles.push(newParticle(x, y, Math.cos(a) * s, Math.sin(a) * s - 1.2,
           color, 20 + Math.floor(Math.random() * 16), 2 + Math.floor(Math.random() * 2)));
       }
     }
 
     addPopup(x, y, text, color, big) {
-      this.popups.push({ x, y, text, color: color || '#fff', life: 42, big: !!big });
+      this.popups.push(newPopup(x, y, text, color || '#fff', 42, !!big));
     }
 
     addShake(frames, mag) {
@@ -526,6 +566,8 @@
 
     update(input) {
       this.frame++;
+      // 切界状态机放在 hitStop 之前：硬直期间只缓存，脱离硬直后自动消费
+      if (global.Phase) global.Phase.update(this, input);
       if (this.warpCooldown > 0) this.warpCooldown--;
       if (this.shake > 0) this.shake--;
       if (this.flash > 0) this.flash--;
@@ -564,6 +606,14 @@
       this.bumps = this.bumps.filter((b) => --b.t > 0);
 
       const p = this.player;
+      if (this.phase && this.phase.eject) {
+        // phase_eject 限速推出期间冻结玩家物理与致死判定，绝不因切界死亡
+        this.updatePlatforms();
+        this.updateEnemies();
+        this.updateParticles();
+        this.updatePopups();
+        return;
+      }
       p.update(this, input);
       if (p.onGround) p.combo = 0;
       this.checkSprings();
@@ -584,6 +634,8 @@
       const r0 = Math.floor(p.y / T), r1 = Math.floor((p.y + p.h) / T);
       for (let r = r0; r <= r1; r++) {
         for (let c = c0; c <= c1; c++) {
+          // 非激活层的收集物/机关不可交互（layer 决定 collectible 归属）
+          if (this.map.inactive && this.map.inactive(c, r)) continue;
           const t = this.map.get(c, r);
           if (t === 'C' && E.aabb(p, { x: c * T + 3, y: r * T + 3, w: 10, h: 10 })) {
             this.map.set(c, r, '.');
@@ -671,6 +723,7 @@
 
     updatePlatforms() {
       for (const p of this.platforms) {
+        if (p.layer && p.layer !== this.realm && p.layer !== 'both') continue;
         const oldX = p.x, oldY = p.y;
         if (p.baseX == null) p.baseX = p.x;
         if (p.baseY == null) p.baseY = p.y;
@@ -938,12 +991,22 @@
         pt.vy += 0.12;
         pt.life--;
       }
-      this.particles = this.particles.filter((pt) => pt.life > 0);
+      const alive = [];
+      for (const pt of this.particles) {
+        if (pt.life > 0) alive.push(pt);
+        else if (F.OBJECT_POOL !== false) particlePool.release(pt);
+      }
+      this.particles = alive;
     }
 
     updatePopups() {
       for (const q of this.popups) { q.y -= 0.45; q.life--; }
-      this.popups = this.popups.filter((q) => q.life > 0);
+      const alive = [];
+      for (const q of this.popups) {
+        if (q.life > 0) alive.push(q);
+        else if (F.OBJECT_POOL !== false) popupPool.release(q);
+      }
+      this.popups = alive;
     }
   }
 

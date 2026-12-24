@@ -6,10 +6,16 @@
   function createLevel(cfg) {
     const cols = cfg.cols;
     const g = Array.from({ length: ROWS }, () => Array(cols).fill('.'));
-    const put = (x, y, t) => { if (x >= 0 && x < cols && y >= 0 && y < ROWS) g[y][x] = t; };
+    // 每格的 layer 归属：'A' / 'B' / 'both'；旧关卡不调用 a.layer 即全部 both
+    const lg = Array.from({ length: ROWS }, () => Array(cols).fill('both'));
+    const swaps = Object.assign({}, cfg.phaseTiles || {});
+    let curLayer = 'both';
+    const put = (x, y, t) => {
+      if (x >= 0 && x < cols && y >= 0 && y < ROWS) { g[y][x] = t; lg[y][x] = curLayer; }
+    };
     const fill = (x1, y1, x2, y2, t) => {
       for (let y = Math.max(0, y1); y <= Math.min(ROWS - 1, y2); y++) {
-        for (let x = Math.max(0, x1); x <= Math.min(cols - 1, x2); x++) g[y][x] = t;
+        for (let x = Math.max(0, x1); x <= Math.min(cols - 1, x2); x++) put(x, y, t);
       }
     };
     const api = {
@@ -58,14 +64,26 @@
       },
       boss: (x, y) => { put(x, y, 'L'); cfg.boss = true; },
       checkpoint: (x, y) => put(x, y == null ? 14 : y, 'H'),
-      flag: (x, y) => put(x, y == null ? 4 : y, 'F')
+      flag: (x, y) => put(x, y == null ? 4 : y, 'F'),
+      // layer 作用域：之后写入的格子归属该界，直到再次调用
+      layer: (l) => { curLayer = (l === 'A' || l === 'B' || l === 'both') ? l : 'both'; },
+      // 同一几何位在 A/B 界是不同瓦片（尖刺变平台）
+      phaseSwap: (x, y, tileA, tileB) => {
+        put(x, y, tileA);
+        swaps[x + ',' + y] = { A: tileA, B: tileB };
+      },
+      // 双界教学段：x 为触发列，hint 为是否做首次呼吸高亮
+      phaseSegment: (x, kind, hint) => {
+        (cfg.phaseSegments || (cfg.phaseSegments = [])).push({ x, kind, hint: !!hint });
+      }
     };
     cfg.build(api);
     // 开局 1 秒就能吃到金币，立刻给正反馈
-    for (let c = 4; c <= 9; c++) if (g[13][c] === '.') g[13][c] = 'C';
+    for (let c = 4; c <= 9; c++) if (g[13][c] === '.') { g[13][c] = 'C'; lg[13][c] = 'both'; }
     return {
       id: cfg.id, name: cfg.name, world: cfg.world, theme: cfg.theme,
       time: cfg.time, cols, rows: ROWS, grid: g,
+      layerGrid: lg, phaseTiles: swaps, phaseSegments: cfg.phaseSegments || [],
       platforms: cfg.platforms || [], warps: cfg.warps || [],
       hiddenContents: cfg.hiddenContents || {}, boss: !!cfg.boss,
       spawn: { col: 2, row: 14 }
@@ -77,33 +95,52 @@
       id: 1, name: '绿野初程', world: '1-1', theme: 'grass', time: 300, cols: 108,
       build(a) {
         a.ground(0, 107);
-        a.gap(44, 45); a.gap(76, 78);
+        // 前半段纯传统跳跃：砖块、管道、敌人布局沿用 v6
+        a.gap(76, 78);
         a.bricks(10, 17, 11, 'B?BB'); a.put(13, 7, 'm'); a.coins(10, 17, 10);
         a.hidden(20, 11, '1up');
-        a.pipe(23, 2); a.pipe(50, 3); a.pipe(84, 2);
+        a.pipe(23, 2); a.pipe(54, 3); a.pipe(84, 2);
         a.bricks(32, 38, 11, 'B?B?B'); a.coinArc(32, 8, 7);
         a.enemy('goomba', 19, 14); a.enemy('goomba', 35, 14);
         a.enemy('goomba', 56, 14); a.enemy('goomba', 66, 14); a.enemy('goomba', 92, 14);
-        a.coins(44, 45, 12); a.coins(76, 78, 12);
+        a.coins(76, 78, 12);
         a.fireBlock(19, 10);
         a.bricks(60, 66, 10, 'B?B'); a.fireBlock(63, 10); a.coins(60, 66, 9);
         a.checkpoint(58, 14); a.flag(102, 4);
+
+        // 中段无文字教学：both 层深坑 + B 界桥，A 界只能看到 25% 轮廓
+        a.gap(44, 51); a.lava(44, 51);
+        a.layer('B'); a.fill(44, 15, 51, 15, 'S'); a.layer('both');
+        a.coins(44, 51, 10);
+        a.phaseSegment(42, 'firstPit', true);
       }
     }),
     createLevel({
       id: 2, name: '砖块迷阵', world: '1-2', theme: 'grass', time: 300, cols: 116,
       build(a) {
         a.ground(0, 115);
-        a.gap(36, 38); a.gap(70, 73); a.gap(96, 98);
+        a.gap(36, 47); a.gap(70, 73); a.gap(96, 98);
+        // 顶点切界：B 界桥面正好位于跳跃最高点，A 界封顶且坑宽超过单跳射程
+        a.lava(36, 47);
+        // A 界只封住起跳侧顶部，逼出固定跳跃弧线
+        a.layer('A'); a.fill(36, 7, 38, 7, 'S'); a.layer('both');
+        // B 界是一条只容纳跳跃最高点的通道：上下厚壁让早/晚切界的推出必然失败而回滚
+        a.layer('B');
+        a.fill(36, 6, 38, 14, 'S');
+        a.fill(39, 6, 47, 7, 'S');
+        a.fill(39, 9, 47, 14, 'S');
+        a.layer('both');
+        a.coins(39, 47, 8);
+        a.phaseSegment(34, 'apex', false);
         a.bricks(8, 22, 11, 'B?BB?B'); a.put(15, 7, 's'); a.coins(8, 22, 10);
         a.coinBrick(18, 11); a.hidden(24, 11, 'star');
         a.pipe(27, 3); a.pipe(54, 2); a.pipe(86, 3);
-        a.spring(30, 14); a.spring(88, 14);
+        a.spring(88, 14);
         a.enemy('koopa', 30, 14); a.enemy('goomba', 48, 14);
         a.enemy('koopa', 62, 14); a.enemy('spiky', 80, 14); a.enemy('koopa', 104, 14);
         a.bricks(42, 49, 10, 'B?B?B?'); a.coins(42, 49, 9);
         a.bricks(60, 66, 7, 'B?B?B'); a.coins(60, 66, 6);
-        a.coins(36, 38, 12); a.coins(70, 73, 12);
+        a.coins(70, 73, 12);
         a.bricks(76, 83, 11, 'B?B?B'); a.put(79, 7, 'm');
         a.checkpoint(56, 14); a.flag(110, 4);
       }
@@ -117,7 +154,10 @@
         a.gap(84, 88); a.lava(84, 88);
         a.bricks(8, 18, 11, 'B?B?'); a.put(12, 7, 'm'); a.hidden(16, 11, '1up');
         a.pipe(32, 3, 15, true); a.pipe(66, 3, 15, true); a.pipe(98, 3, 15, true);
-        a.fill(20, 14, 27, 14, 'X'); a.fill(50, 14, 58, 14, 'X'); a.fill(82, 14, 90, 14, 'X');
+        a.fill(50, 14, 58, 14, 'X'); a.fill(82, 14, 90, 14, 'X');
+        // 尖刺变平台：同一几何位 A 界是危险、B 界是可行走地面
+        for (let x = 22; x <= 25; x++) a.phaseSwap(x, 15, '!', 'S');
+        a.phaseSegment(20, 'spikes', false);
         a.coins(22, 25, 11); a.coins(52, 56, 11); a.coins(84, 88, 11);
         a.bricks(38, 46, 9, 'B?B?B'); a.coins(38, 46, 8);
         a.enemy('goomba', 16, 14); a.enemy('goomba', 44, 14);

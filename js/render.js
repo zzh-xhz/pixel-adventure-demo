@@ -3,6 +3,8 @@
 
   const E = global.Engine;
   const T = E.TILE;
+  const TU = (global.Config && global.Config.TUNING) || {};
+  const GHOST_ALPHA = TU.inactiveAlpha == null ? 0.25 : TU.inactiveAlpha;
 
   const THEMES = {
     grass:  { sky: '#5c94fc', far: '#7fb4ff', hill: '#48b848', hill2: '#2f9e42', bush: '#3cb84a', cloud: '#ffffff', g: '#8ce05a', G: '#3ba832', p: '#d07a38', P: '#8f451a', h: '#f0a468', b: '#c86a2c', B: '#7a3c14', s: '#b0bcd4', S: '#5e6a84', H: '#e6ecf8', t: '#2bb84a', T: '#12682b', l: '#8cf49a', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#b87b4a', X: '#6e4525', a: '#3a9cf0', A: '#a8e2ff', v: '#ff5a2c', k: '#1a1520' },
@@ -10,7 +12,10 @@
     sky:    { sky: '#6ec6ff', far: '#a2e0ff', hill: '#b9e6ff', hill2: '#91d1f7', bush: '#6ed06a', cloud: '#ffffff', g: '#9ae86a', G: '#48a83a', p: '#d69a54', P: '#8e5626', h: '#f2c284', b: '#d08042', B: '#8a4a1e', s: '#c2cee4', S: '#7886a6', H: '#f0f6ff', t: '#2bb84a', T: '#12682b', l: '#8cf49a', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#b87b4a', X: '#6e4525', a: '#56b6ff', A: '#c8f0ff', v: '#ff5a2c', k: '#1a1520' },
     desert: { sky: '#f5b86a', far: '#ffd293', hill: '#d68c4a', hill2: '#b56d34', bush: '#7aa848', cloud: '#fff0d0', g: '#a8d858', G: '#5b9030', p: '#dca256', P: '#9c6228', h: '#f5cb82', b: '#d28c46', B: '#8f5422', s: '#c8b28e', S: '#8a7454', H: '#f0e0c0', t: '#4aa860', T: '#226836', l: '#a0e894', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#b87b4a', X: '#6e4525', a: '#5cb8e8', A: '#b8e8ff', v: '#ff5a2c', k: '#2a1a10' },
     water:  { sky: '#1e5fa8', far: '#2b76c8', hill: '#1c4c8a', hill2: '#164072', bush: '#2f8ec8', cloud: '#6eb8f0', g: '#52c8b0', G: '#258a80', p: '#4e8ac0', P: '#2b5688', h: '#86c2e8', b: '#4a8cc8', B: '#285180', s: '#8cb8d8', S: '#4e789e', H: '#d6f0ff', t: '#28a07a', T: '#125c50', l: '#7ae8c8', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#8e7a5a', X: '#52422c', a: '#2f96e0', A: '#a8e4ff', v: '#ff5a2c', k: '#0c1c34' },
-    castle: { sky: '#2a203d', far: '#392c50', hill: '#4b3a64', hill2: '#3b2c52', bush: '#5b4678', cloud: '#574568', g: '#b6a4c8', G: '#6e5e84', p: '#6b5f7e', P: '#3d344e', h: '#a494b8', b: '#805c6e', B: '#4c3442', s: '#8d82a3', S: '#524862', H: '#d8cce8', t: '#8e9a3c', T: '#4c5620', l: '#c7d46b', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#a07a5a', X: '#5c4230', a: '#5c8ed8', A: '#b8d8ff', v: '#ff5a2c', k: '#141020' }
+    castle: { sky: '#2a203d', far: '#392c50', hill: '#4b3a64', hill2: '#3b2c52', bush: '#5b4678', cloud: '#574568', g: '#b6a4c8', G: '#6e5e84', p: '#6b5f7e', P: '#3d344e', h: '#a494b8', b: '#805c6e', B: '#4c3442', s: '#8d82a3', S: '#524862', H: '#d8cce8', t: '#8e9a3c', T: '#4c5620', l: '#c7d46b', c: '#ffd84d', C: '#fff4a8', d: '#c98410', x: '#a07a5a', X: '#5c4230', a: '#5c8ed8', A: '#b8d8ff', v: '#ff5a2c', k: '#141020' },
+    // 双界专用主题：色相 + 纹理/边框双重区分，供色盲高对比使用
+    phaseA: { sky: '#f0d9a8', far: '#e8c98a', hill: '#7aa84a', hill2: '#5f8c36', bush: '#4f9a3c', cloud: '#fff2d0', g: '#a8d05a', G: '#4f912c', p: '#c07a38', P: '#7a4418', h: '#e8a468', b: '#c0702c', B: '#703410', s: '#c2b79c', S: '#7c725e', H: '#f6ead0', t: '#2fae4a', T: '#166029', l: '#9cf0a0', c: '#ffd84d', C: '#fff4a8', d: '#b87810', x: '#a86a3c', X: '#5c3418', a: '#4aa8f0', A: '#c2e8ff', v: '#ff6a2c', k: '#251a14' },
+    phaseB: { sky: '#2a2350', far: '#3a2f68', hill: '#5a4a8c', hill2: '#463a74', bush: '#6a58a0', cloud: '#b7a8e0', g: '#8c7ec4', G: '#504490', p: '#6a5a9c', P: '#392c60', h: '#a99ad8', b: '#7a60b0', B: '#402c70', s: '#a8a0d0', S: '#645c94', H: '#e0d8ff', t: '#3aa0c0', T: '#1b5a80', l: '#8ce8ff', c: '#ffd84d', C: '#fff4a8', d: '#a88020', x: '#7a6a9c', X: '#3e3260', a: '#5cb0ff', A: '#c0e4ff', v: '#ff6a2c', k: '#14102c' }
   };
 
   // 16x16 像素瓦片矩阵：'.' 为透明，其余字符查主题调色板
@@ -386,6 +391,46 @@
     }
   }
 
+  // 非激活层只画轮廓：25% 透明度 + 界别线型，玩家可预判另一界几何
+  function drawGhostTile(ctx, tile, c, r, world, cam) {
+    if (tile === '.' || (!E.SOLID.has(tile) && !E.HAZARD.has(tile))) return;
+    const x = Math.round(c * T - cam), y = r * T;
+    if (x + T < -4 || x > E.WIDTH + 4) return;
+    const seeB = world.realm === 'A';
+    ctx.save();
+    ctx.globalAlpha = GHOST_ALPHA;
+    ctx.strokeStyle = seeB ? '#c9b4ff' : '#ffe6a0';
+    ctx.lineWidth = 1;
+    if (seeB) ctx.setLineDash([2, 2]);
+    ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+    ctx.setLineDash([]);
+    if (!world.lowFx) {
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + T - 3);
+      ctx.lineTo(x + T - 3, y + 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 色相之外的纹理/边框区分：A 界实线横线，B 界亮青斜线
+  function drawRealmMark(ctx, theme, world, tile, x, y) {
+    if ((theme !== 'phaseA' && theme !== 'phaseB') || !E.SOLID.has(tile)) return;
+    const b = world.realm === 'B';
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = b ? '#8cf0ff' : '#ffe9a0';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+    if (!world.lowFx) {
+      ctx.beginPath();
+      if (b) { ctx.moveTo(x + 2, y + T - 2); ctx.lineTo(x + T - 2, y + 2); }
+      else { ctx.moveTo(x + 2, y + T / 2); ctx.lineTo(x + T - 2, y + T / 2); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawTile(ctx, tile, c, r, world, theme, cam) {
     const x = Math.round(c * T - cam), y = r * T;
     if (x + T < -4 || x > E.WIDTH + 4) return;
@@ -426,6 +471,20 @@
         rect(ctx, x, y + 4 + wave, T, T, p.v);
         rect(ctx, x + 2, y + 4 + wave, 5, 2, '#ffd08a');
         rect(ctx, x + 9, y + 8 + wave, 3, 2, '#ffb060');
+        break;
+      }
+      case '!': {
+        // 尖刺：B 界同格会变成平台，A 界这里只是危险轮廓
+        rect(ctx, x, y + 12, T, 4, p.k);
+        ctx.fillStyle = p.v;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * 5 + 1, y + 13);
+          ctx.lineTo(x + i * 5 + 3.5, y + 3);
+          ctx.lineTo(x + i * 5 + 6, y + 13);
+          ctx.closePath();
+          ctx.fill();
+        }
         break;
       }
       case 'W': {
@@ -471,6 +530,7 @@
       }
       default: break;
     }
+    drawRealmMark(ctx, theme, world, tile, x, y);
   }
 
   function drawCharacter(ctx, id, x, y, w, h, facing, frame, big, opts) {
@@ -631,7 +691,9 @@
   }
 
   function drawWorld(ctx, world, game) {
-    const theme = world.def.theme;
+    const dual = !!(world.phase && world.phase.enabled);
+    const theme = dual ? (world.realm === 'B' ? 'phaseB' : 'phaseA') : world.def.theme;
+    world.lowFx = !!(game && game.perf && game.perf.low);
     const cam = Math.round(world.cameraX);
     ctx.imageSmoothingEnabled = false;
     const sx = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag : 0;
@@ -640,9 +702,13 @@
     ctx.translate(Math.round(sx), Math.round(sy));
     drawBackground(ctx, theme, cam, world.frame);
 
-    world.map.forEachTile((t, c, r) => drawTile(ctx, t, c, r, world, theme, cam));
+    world.map.forEachTile((t, c, r) => {
+      if (dual && world.map.inactive(c, r)) drawGhostTile(ctx, t, c, r, world, cam);
+      else drawTile(ctx, t, c, r, world, theme, cam);
+    });
 
     for (const pl of world.platforms) {
+      if (pl.layer && pl.layer !== world.realm && pl.layer !== 'both') continue;
       const x = Math.round(pl.x - cam);
       rect(ctx, x, pl.y, pl.w, pl.h, '#d89a52');
       rect(ctx, x, pl.y, pl.w, 2, '#ffe0a0');
@@ -701,6 +767,7 @@
     }
 
     for (const pt of world.particles) {
+      if (world.lowFx && (world.frame + pt.life) % 2 === 0) continue;
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       rect(ctx, pt.x - cam, pt.y, pt.size, pt.size, pt.color);
     }
@@ -724,6 +791,14 @@
     }
 
     drawHUD(ctx, world, game);
+
+    // 切界瞬间 3 帧全屏反色（difference 叠加白屏）
+    if (dual && world.phase.invert > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'difference';
+      rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, '#ffffff');
+      ctx.restore();
+    }
   }
 
   global.Render = { THEMES, ART, drawCharacter, drawPortrait, drawWorld, rect, drawBackground };

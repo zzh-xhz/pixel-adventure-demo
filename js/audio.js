@@ -7,6 +7,10 @@
   let bgmStep = 0;
   let bgmTheme = null;
   let settings = { sfx: true, bgm: true };
+  // 两界各一路环境音层，切界用 gain 做交叉淡入
+  let ambGains = null;
+  let ambRealm = 'A';
+  const AMB_VOL = 0.04;
 
   const NOTE = {
     C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, B4: 493.88,
@@ -94,6 +98,8 @@
       case 'doublejump': tone(440, 0.1, 'square', 0.18, 880); setTimeout(() => tone(660, 0.1, 'square', 0.14), 55); break;
       case 'throw': tone(620, 0.08, 'square', 0.16, 260); break;
       case 'pop': tone(760, 0.07, 'triangle', 0.2, 240); break;
+      case 'phase': tone(1180, 0.035, 'square', 0.16, 260); break;   // 短促「咔」
+      case 'phaseFail': tone(190, 0.12, 'sawtooth', 0.18, 90); break; // 失效
       default: break;
     }
   }
@@ -122,9 +128,51 @@
     }, 165);
   }
 
+  // 两路持续低音 pad，各自挂独立 gain；无第三方音频依赖
+  function ensureAmbience() {
+    if (ambGains || !ensure()) return;
+    try {
+      const freq = { A: 110, B: 146.83 };
+      ambGains = {};
+      for (const id of ['A', 'B']) {
+        const g = ctx.createGain();
+        g.gain.value = id === ambRealm ? AMB_VOL : 0;
+        g.connect(master);
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = freq[id];
+        o.connect(g);
+        o.start();
+        ambGains[id] = g;
+      }
+    } catch (e) { ambGains = null; }
+  }
+
+  function crossFade(realm, ms) {
+    ambRealm = realm === 'B' ? 'B' : 'A';
+    if (!settings.bgm) return;
+    ensureAmbience();
+    if (!ambGains || !ctx) return;
+    const t = ctx.currentTime;
+    const dur = Math.max(0.01, (ms || 120) / 1000);
+    for (const id of ['A', 'B']) {
+      const g = ambGains[id];
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(id === ambRealm ? AMB_VOL : 0, t + dur);
+    }
+  }
+
+  function setRealm(realm) { crossFade(realm, 120); }
+
   function setSettings(s) {
     settings = { sfx: s.sfx !== false, bgm: s.bgm !== false };
-    if (!settings.bgm) stopBgm();
+    if (!settings.bgm) {
+      stopBgm();
+      if (ambGains && ctx) {
+        for (const id of ['A', 'B']) ambGains[id].gain.setValueAtTime(0, ctx.currentTime);
+      }
+    } else if (ambGains) crossFade(ambRealm, 120);
   }
 
   function haptic(enabled, ms) {
@@ -133,5 +181,5 @@
     }
   }
 
-  global.GameAudio = { ensure, play, startBgm, stopBgm, setSettings, haptic };
+  global.GameAudio = { ensure, play, startBgm, stopBgm, setSettings, haptic, crossFade, setRealm };
 })(typeof window !== 'undefined' ? window : globalThis);

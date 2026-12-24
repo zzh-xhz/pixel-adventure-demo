@@ -6,7 +6,7 @@
   const HEIGHT = 272;
   const SOLID = new Set(['#', 'S', 'B', '?', 'm', 'f', 's', '1', 'U', 'O', 'T', 't', 'P', 'p', 'X', '>', '<', 'D']);
   const BUMPABLE = new Set(['B', '?', 'm', 'f', 's', '1', 'O']);
-  const HAZARD = new Set(['~']);
+  const HAZARD = new Set(['~', '!']);
 
   function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -14,25 +14,71 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  // 通用对象池：粒子/飘字复用同一批对象，避免每帧产生垃圾
+  class Pool {
+    constructor(factory, reset, limit) {
+      this.factory = factory;
+      this.reset = reset;
+      this.limit = limit || 512;
+      this.free = [];
+      this.made = 0;
+    }
+    get() {
+      const o = this.free.pop();
+      if (o) return o;
+      this.made++;
+      return this.factory();
+    }
+    release(o) {
+      if (!o) return;
+      if (this.reset) this.reset(o);
+      if (this.free.length < this.limit) this.free.push(o);
+    }
+  }
+
+  // 单张地图 + 每格 layer 归属：'A' / 'B' / 'both'
+  // phaseTiles 允许同一几何位在 A/B 界是不同瓦片（如尖刺变平台）
   class TileMap {
-    constructor(cols, rows, grid) {
+    constructor(cols, rows, grid, meta) {
       this.cols = cols;
       this.rows = rows;
       this.grid = grid;
+      this.layerGrid = (meta && meta.layerGrid) || null;
+      this.phaseTiles = (meta && meta.phaseTiles) || null;
+      this.realm = 'A';
+    }
+    setRealm(r) { this.realm = r === 'B' ? 'B' : 'A'; }
+    layerAt(c, r) {
+      if (!this.layerGrid || !this.layerGrid[r]) return 'both';
+      return this.layerGrid[r][c] || 'both';
+    }
+    active(c, r) {
+      const l = this.layerAt(c, r);
+      return l === 'both' || l === this.realm;
+    }
+    inactive(c, r) {
+      const l = this.layerAt(c, r);
+      return l !== 'both' && l !== this.realm;
     }
     get(c, r) {
       if (r < 0 || r >= this.rows) return '.';
       if (c < 0 || c >= this.cols) return 'S';
+      const swap = this.phaseTiles && this.phaseTiles[c + ',' + r];
+      if (swap) return (this.realm === 'B' ? swap.B : swap.A) || '.';
       return this.grid[r][c] || '.';
     }
     set(c, r, v) {
-      if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) this.grid[r][c] = v;
+      if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
+        this.grid[r][c] = v;
+        if (this.phaseTiles && this.phaseTiles[c + ',' + r]) delete this.phaseTiles[c + ',' + r];
+      }
     }
-    isSolid(c, r) { return SOLID.has(this.get(c, r)); }
-    isHazard(c, r) { return HAZARD.has(this.get(c, r)); }
+    isSolid(c, r) { return SOLID.has(this.get(c, r)) && this.active(c, r); }
+    isHazard(c, r) { return HAZARD.has(this.get(c, r)) && this.active(c, r); }
+    // 遍历全部格子（实体反解与渲染都需要看到非激活层）
     forEachTile(fn) {
       for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) fn(this.grid[r][c], c, r);
+        for (let c = 0; c < this.cols; c++) fn(this.get(c, r), c, r);
       }
     }
   }
@@ -88,10 +134,10 @@
   }
 
   const Input = {
-    state: { left: false, right: false, jump: false, run: false, fire: false },
-    prev: { left: false, right: false, jump: false, run: false, fire: false },
-    touchCounts: { left: 0, right: 0, jump: 0, run: 0, fire: 0 },
-    keyboard: { left: false, right: false, jump: false, run: false, fire: false },
+    state: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
+    prev: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
+    touchCounts: { left: 0, right: 0, jump: 0, run: 0, fire: 0, phase: 0 },
+    keyboard: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
     pointerMap: new Map(),
     bound: false,
 
@@ -103,19 +149,20 @@
       this.prev.jump = this.state.jump;
       this.prev.run = this.state.run;
       this.prev.fire = this.state.fire;
+      this.prev.phase = this.state.phase;
     },
     releaseAll() {
-      this.touchCounts = { left: 0, right: 0, jump: 0, run: 0, fire: 0 };
-      this.keyboard = { left: false, right: false, jump: false, run: false, fire: false };
+      this.touchCounts = { left: 0, right: 0, jump: 0, run: 0, fire: 0, phase: 0 };
+      this.keyboard = { left: false, right: false, jump: false, run: false, fire: false, phase: false };
       this.pointerMap.clear();
       this.sync();
-      this.prev = { left: false, right: false, jump: false, run: false };
+      this.prev = { left: false, right: false, jump: false, run: false, fire: false, phase: false };
       if (global.document) {
         document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
       }
     },
     sync() {
-      for (const k of ['left', 'right', 'jump', 'run', 'fire']) {
+      for (const k of ['left', 'right', 'jump', 'run', 'fire', 'phase']) {
         this.state[k] = this.keyboard[k] || this.touchCounts[k] > 0;
       }
     },
@@ -126,7 +173,8 @@
         ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
         Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', KeyK: 'jump',
         ShiftLeft: 'run', ShiftRight: 'run', KeyX: 'run', KeyJ: 'run',
-        KeyF: 'fire', KeyQ: 'fire'
+        KeyF: 'fire', KeyQ: 'fire',
+        KeyC: 'phase', KeyV: 'phase'
       };
       global.addEventListener('keydown', (e) => {
         const k = KEYMAP[e.code];
@@ -200,6 +248,6 @@
 
   global.Engine = {
     TILE, WIDTH, HEIGHT, SOLID, BUMPABLE, HAZARD,
-    clamp, lerp, aabb, TileMap, moveAndCollide, Input, createLoop
+    clamp, lerp, aabb, Pool, TileMap, moveAndCollide, Input, createLoop
   };
 })(typeof window !== 'undefined' ? window : globalThis);
