@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pixel-adventure-v3';
+const CACHE_NAME = 'pixel-adventure-v4';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
   './js/save.js', './js/audio.js', './js/engine.js', './js/entities.js',

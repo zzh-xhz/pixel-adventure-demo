@@ -86,6 +86,22 @@
       return true;
     }
 
+    // 安全网：任何原因导致角色嵌入实心瓦片时，立即向下顶出，绝不卡死
+    resolveOverlap(world) {
+      const c0 = Math.floor(this.x / T), c1 = Math.floor((this.x + this.w - 0.001) / T);
+      const r0 = Math.floor(this.y / T), r1 = Math.floor((this.y + this.h - 0.001) / T);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          if (!world.map.isSolid(c, r)) continue;
+          this.y = (r + 1) * T;
+          if (this.vy < 0) this.vy = 0;
+          this.onGround = false;
+          return true;
+        }
+      }
+      return false;
+    }
+
     update(world, input) {
       const c = this.char;
       if (this.invuln > 0) this.invuln--;
@@ -189,6 +205,9 @@
       // 隐藏砖：从下方顶撞时触发（未触发前不实心也不可见）
       if (this.vy < 0 && !this.hitCeiling) world.checkHiddenBlock(this);
 
+      // 安全网：把可能嵌入实心瓦片的角色顶出
+      this.resolveOverlap(world);
+
       // 单向移动平台
       for (const p of world.platforms) {
         if (this.vy >= 0 && prevBottom <= p.y + 5 && this.y + this.h >= p.y &&
@@ -262,6 +281,7 @@
       this.coinStreak = 0;
       this.coinTimer = 0;
       this.progressStep = 0;
+      this.maxCombo = 0;
 
       const spawn = checkpoint || levelDef.spawn;
       const px = spawn.col * T;
@@ -358,6 +378,23 @@
         this.addShake(5, 2);
         this.game.audio.play('1up');
       }
+      // 累积奖励：每 20 枚本关金币 +500 分；累计每 100 枚 +1 命
+      if (this.coinsCollected % 20 === 0) {
+        this.addScore(500, col * T + 8, row * T - 22);
+        this.addPopup(col * T + 8, row * T - 32, '金币 x' + this.coinsCollected + ' +500!', '#ffd84d', true);
+        this.addParticles(col * T + 8, row * T + 4, '#ffd84d', 14, 2.4);
+        this.addShake(4, 2);
+      }
+      const total = (this.game.save.totalCoins || 0) + this.coinsCollected;
+      if (total % 100 === 0) {
+        this.game.save.lives++;
+        this.game.persist();
+        this.addPopup(col * T + 8, row * T - 42, '累计 ' + total + ' 金币! +1 命', '#ff6b2c', true);
+        this.addShake(8, 3);
+        this.flash = 10;
+        this.game.audio.play('1up');
+        if (this.game.onReward) this.game.onReward(total);
+      }
     }
 
     onPlayerHead(player, tile, col, row) {
@@ -403,6 +440,9 @@
       const c0 = Math.floor(player.x / T), c1 = Math.floor((player.x + player.w - 0.001) / T);
       for (let c = c0; c <= c1; c++) {
         if (this.map.get(c, row) !== 'N') continue;
+        // 先把角色顶回砖块下方再变成实心砖，避免角色被封在实心瓦片里卡死
+        player.y = (row + 1) * T;
+        if (player.vy < 0) player.vy = 0;
         this.map.set(c, row, 'U');
         this.bumps.push({ col: c, row, t: 10 });
         const type = this.hiddenContents[c + ',' + row] || '1up';
@@ -412,6 +452,7 @@
         });
         this.game.audio.play('powerup');
         this.addPopup(c * T + 8, row * T - 6, '隐藏!', '#ffd84d');
+        return;
       }
     }
 
@@ -774,6 +815,7 @@
       const stomping = canStomp && e.type !== 'spiky' && p.vy > 0.2 && (p.y + p.h - e.y) <= 10;
       if (stomping) {
         p.combo++;
+        if (p.combo > this.maxCombo) this.maxCombo = p.combo;
         const pts = 100 * Math.min(8, Math.pow(2, p.combo - 1));
         p.vy = E.Input.down('jump') ? -6.4 : -4.8;
         this.addScore(pts, e.x + 6, e.y - 4);

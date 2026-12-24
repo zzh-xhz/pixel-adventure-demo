@@ -51,26 +51,28 @@ html, body {
 }
 .hud-btn:active { transform: scale(.94); background: rgba(255,255,255,.25); }
 
-/* 虚拟按键 */
+/* 虚拟按键：尺寸随舞台缩放（JS 写入 --btn-* 变量），保证不遮挡画面 */
 #touch-controls {
   position: absolute; inset: 0; z-index: 10;
   pointer-events: none; display: flex; justify-content: space-between; align-items: flex-end;
-  padding: 0 2.2% 3.2%;
+  padding: 0 var(--btn-pad, 10px) var(--btn-pad, 10px);
 }
-.pad { display: flex; align-items: flex-end; gap: 2.2%; pointer-events: auto; }
+.pad { display: flex; align-items: flex-end; gap: var(--btn-gap, 8px); pointer-events: auto; }
+.pad-right { flex-direction: column; align-items: flex-end; justify-content: flex-end; }
+.pad-row { display: flex; align-items: flex-end; gap: var(--btn-gap, 8px); }
 .tbtn {
-  width: clamp(46px, 12.5vw, 76px); height: clamp(46px, 12.5vw, 76px);
-  border-radius: 50%; border: 2px solid rgba(255,255,255,.65);
+  width: var(--btn-dir, 28px); height: var(--btn-dir, 28px);
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.6);
   background: rgba(20, 28, 56, var(--btn-opacity, .58));
-  color: #fff; font-weight: 900; font-size: clamp(16px, 4.2vw, 26px);
+  color: #fff; font-weight: 900; font-size: var(--btn-font, 10px);
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);
-  touch-action: none; cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);
+  touch-action: none; cursor: pointer; flex: 0 0 auto;
 }
-.tbtn.action { width: clamp(50px, 14vw, 84px); height: clamp(50px, 14vw, 84px); }
-.tbtn.jump { background: rgba(232, 76, 78, var(--btn-opacity, .68)); border-color: rgba(255,220,220,.8); }
+.tbtn.jump { width: var(--btn-jump, 33px); height: var(--btn-jump, 33px); background: rgba(232, 76, 78, var(--btn-opacity, .68)); border-color: rgba(255,220,220,.8); }
+.tbtn.run, .tbtn.fire { width: var(--btn-small, 24px); height: var(--btn-small, 24px); }
 .tbtn.run { background: rgba(56, 152, 236, var(--btn-opacity, .62)); border-color: rgba(210,235,255,.75); }
-.tbtn.fire { background: rgba(240, 126, 40, var(--btn-opacity, .72)); border-color: rgba(255,224,170,.85); align-self: flex-end; margin-bottom: 12%; }
+.tbtn.fire { background: rgba(240, 126, 40, var(--btn-opacity, .72)); border-color: rgba(255,224,170,.85); }
 .tbtn.pressed { transform: scale(.9); filter: brightness(1.35); border-color: #fff; }
 
 /* 界面层 */
@@ -123,6 +125,7 @@ h2 { font-size: clamp(16px, 4vw, 26px); color: #ffd84d; margin-bottom: 10px; }
 .btn:active { transform: scale(.97); filter: brightness(1.1); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .hint { font-size: clamp(9px, 2vw, 12px); color: #8f9ecb; margin-top: 2.5%; }
+.hint.total { color: #ffd84d; margin-top: 1%; }
 
 .level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5%; margin: 2% 0; }
 .level-cell {

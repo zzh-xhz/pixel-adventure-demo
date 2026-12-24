@@ -74,6 +74,15 @@
     stage.style.width = Math.floor(E.WIDTH * scale) + 'px';
     stage.style.height = Math.floor(E.HEIGHT * scale) + 'px';
     stage.style.setProperty('--btn-opacity', Game.save.settings.opacity);
+    // 按键尺寸按舞台缩放，避免在手机上过大遮挡画面
+    const bs = Game.save.settings.btnScale || 1;
+    const px = (n) => Math.max(18, Math.round(n * scale * bs)) + 'px';
+    stage.style.setProperty('--btn-dir', px(26));
+    stage.style.setProperty('--btn-jump', px(32));
+    stage.style.setProperty('--btn-small', px(23));
+    stage.style.setProperty('--btn-gap', px(7));
+    stage.style.setProperty('--btn-font', px(10));
+    stage.style.setProperty('--btn-pad', px(9));
   }
 
   function tryLockLandscape() {
@@ -111,10 +120,16 @@
     });
     const lv = Levels[Game.save.currentLevel] || Levels[0];
     const totalStars = Game.save.stars.reduce((a, b) => a + b, 0);
+    const toNextLife = 100 - ((Game.save.totalCoins || 0) % 100);
     $('menu-save-info').textContent =
       '存档进度：' + lv.world + ' ' + lv.name +
       (Game.save.checkpoint ? '（检查点）' : '') +
-      ' · 金币 ' + Game.save.coins + ' · ★ ' + totalStars + '/' + (Levels.length * 3);
+      ' · ★ ' + totalStars + '/' + (Levels.length * 3);
+    $('menu-total-info').textContent =
+      '累计金币 ' + (Game.save.totalCoins || 0) +
+      ' · 累计得分 ' + (Game.save.totalScore || 0) +
+      ' · 最高连踩 x' + (Game.save.bestCombo || 0) +
+      ' · 再收 ' + toNextLife + ' 枚金币 +1 命';
   }
 
   function renderLevels() {
@@ -190,6 +205,25 @@
     row.appendChild(label);
     row.appendChild(btn);
     list.appendChild(row);
+
+    const sizeRow = document.createElement('div');
+    sizeRow.className = 'setting-row';
+    const sizeLabel = document.createElement('span');
+    sizeLabel.textContent = '按键大小';
+    const sizeBtn = document.createElement('button');
+    const sizeMap = { 0.8: '小', 1: '标准', 1.25: '大' };
+    sizeBtn.textContent = sizeMap[s.btnScale] || '标准';
+    sizeBtn.addEventListener('click', () => {
+      const sizes = [0.8, 1, 1.25];
+      const i = sizes.indexOf(s.btnScale);
+      s.btnScale = sizes[(i + 1) % sizes.length];
+      persist();
+      resize();
+      renderSettings();
+    });
+    sizeRow.appendChild(sizeLabel);
+    sizeRow.appendChild(sizeBtn);
+    list.appendChild(sizeRow);
   }
 
   function startLevel(index, checkpoint) {
@@ -265,6 +299,9 @@
     const prev = Game.save.bestTimes[idx];
     Game.save.bestTimes[idx] = prev == null ? elapsed : Math.min(prev, elapsed);
     Game.save.coins = Math.min(999999, Game.save.coins + world.coinsCollected);
+    Game.save.totalCoins = Math.min(9999999, (Game.save.totalCoins || 0) + world.coinsCollected);
+    Game.save.totalScore = Math.min(99999999, (Game.save.totalScore || 0) + world.score);
+    Game.save.bestCombo = Math.max(Game.save.bestCombo || 0, world.maxCombo || 0);
     Game.save.unlockedLevel = Math.max(Game.save.unlockedLevel, Math.min(Levels.length - 1, idx + 1));
     Game.save.currentLevel = Math.min(Levels.length - 1, idx + 1);
     Game.save.checkpoint = null;
@@ -273,9 +310,11 @@
     $('clear-title').textContent = idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！';
     $('clear-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     $('clear-stats').textContent =
-      '金币：' + world.coinsCollected + ' / ' + coinTarget + '（' + (s2 ? '达成' : '未达成') + '）\n' +
+      '本关金币：' + world.coinsCollected + ' / ' + coinTarget + '（' + (s2 ? '达成' : '未达成') + '）\n' +
       '用时：' + elapsed + 's（半程内 ' + (s3 ? '达成' : '未达成') + '）\n' +
-      '得分：' + world.score + ' · 最佳：' + Game.save.bestTimes[idx] + 's';
+      '本关得分：' + world.score + ' · 最高连踩 x' + (world.maxCombo || 0) + '\n' +
+      '累计金币 ' + (Game.save.totalCoins || 0) + ' · 累计得分 ' + (Game.save.totalScore || 0) +
+      ' · 再收 ' + (100 - ((Game.save.totalCoins || 0) % 100)) + ' 枚 +1 命';
     $('btn-next').classList.toggle('hidden', idx >= Levels.length - 1);
     Game.state = 'clear';
     showScreen('screen-clear');
@@ -290,7 +329,12 @@
     toast('已推进 ' + pct + '% · +200 分', 1100);
   }
 
+  function onReward(total) {
+    toast('累计 ' + total + ' 枚金币！奖励 +1 条命', 2200);
+  }
+
   Game.onMilestone = onMilestone;
+  Game.onReward = onReward;
   Game.onCheckpoint = onCheckpoint;
   Game.onPlayerDead = onPlayerDead;
   Game.onLevelClear = onLevelClear;

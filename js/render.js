@@ -599,19 +599,29 @@
     ctx.fillStyle = '#ffd84d';
     const form = p.starTimer > 0 ? '无敌' : (p.fire ? '火力' : (p.big ? '变大' : '普通'));
     ctx.fillText(charName + '  ♥' + game.save.lives + '  [' + form + ']' + (p.hasKey ? '  钥匙' : '') + (p.starTimer > 0 ? '  ★' : ''), 6, 17);
+    // 累积奖励：总金币与「再收多少枚 +1 命」进度
+    const totalCoins = (game.save.totalCoins || 0) + world.coinsCollected;
+    const toNext = 100 - (totalCoins % 100);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ffd84d';
+    ctx.fillText('累计 ' + totalCoins + ' 金币', E.WIDTH - 6, 7);
+    ctx.fillStyle = '#7ef08e';
+    ctx.fillText('再 ' + toNext + ' 枚 +1 命', E.WIDTH - 6, 17);
+    rect(ctx, E.WIDTH - 96, 20, 90, 2, 'rgba(255,255,255,.18)');
+    rect(ctx, E.WIDTH - 96, 20, Math.round(90 * (1 - toNext / 100)), 2, '#7ef08e');
     if (world.coinStreak >= 3) {
       ctx.fillStyle = '#7ef08e';
-      ctx.textAlign = 'right';
-      ctx.fillText('连收 x' + world.coinStreak, E.WIDTH - 6, 7);
+      ctx.textAlign = 'left';
+      ctx.fillText('连收 x' + world.coinStreak, 250, 7);
     }
     if (p.combo >= 2) {
       ctx.fillStyle = '#ff6b2c';
-      ctx.textAlign = 'right';
-      ctx.fillText('连踩 x' + p.combo, E.WIDTH - 6, 17);
+      ctx.textAlign = 'left';
+      ctx.fillText('连踩 x' + p.combo, 250, 17);
     } else if (world.flagLocked && world.boss && !world.boss.dead) {
       ctx.fillStyle = '#ff6b2c';
-      ctx.textAlign = 'right';
-      ctx.fillText('BOSS', E.WIDTH - 6, 17);
+      ctx.textAlign = 'left';
+      ctx.fillText('BOSS 战', 250, 17);
     }
     // 关卡进度条：随时看到「快到了」的正反馈
     const prog = Math.max(0, Math.min(1, p.x / (world.cols * T - E.WIDTH)));

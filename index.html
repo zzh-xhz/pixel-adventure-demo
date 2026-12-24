@@ -27,9 +27,11 @@
           <button class="tbtn dir" data-key="right" aria-label="向右">▶</button>
         </div>
         <div class="pad pad-right">
-          <button id="btn-fire" class="tbtn action fire hidden" data-key="fire" aria-label="投掷">扔</button>
-          <button class="tbtn action run" data-key="run" aria-label="奔跑">跑</button>
-          <button class="tbtn action jump" data-key="jump" aria-label="跳跃">跳</button>
+          <button id="btn-fire" class="tbtn fire hidden" data-key="fire" aria-label="投掷">扔</button>
+          <div class="pad-row">
+            <button class="tbtn run" data-key="run" aria-label="奔跑">跑</button>
+            <button class="tbtn jump" data-key="jump" aria-label="跳跃">跳</button>
+          </div>
         </div>
       </div>
 
@@ -48,6 +50,7 @@
               <button class="btn" id="btn-settings">设置</button>
             </div>
             <p class="hint" id="menu-save-info"></p>
+            <p class="hint total" id="menu-total-info"></p>
           </div>
         </section>
 

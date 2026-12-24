@@ -15,9 +15,12 @@
       checkpoint: null,
       coins: 0,
       lives: 3,
+      totalCoins: 0,
+      totalScore: 0,
+      bestCombo: 0,
       stars: new Array(LEVEL_COUNT).fill(0),
       bestTimes: new Array(LEVEL_COUNT).fill(null),
-      settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62 },
+      settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62, btnScale: 1 },
       updatedAt: 0
     };
   }
@@ -38,6 +41,9 @@
     out.currentLevel = clampInt(raw.currentLevel, 0, Math.min(out.unlockedLevel, LEVEL_COUNT - 1), 0);
     out.coins = clampInt(raw.coins, 0, 999999, 0);
     out.lives = clampInt(raw.lives, 0, 99, 3);
+    out.totalCoins = clampInt(raw.totalCoins, 0, 9999999, 0);
+    out.totalScore = clampInt(raw.totalScore, 0, 99999999, 0);
+    out.bestCombo = clampInt(raw.bestCombo, 0, 999, 0);
     out.checkpoint = null;
     if (raw.checkpoint && typeof raw.checkpoint === 'object') {
       const col = clampInt(raw.checkpoint.col, 0, 999, -1);
@@ -54,7 +60,8 @@
       sfx: s.sfx !== false,
       bgm: s.bgm !== false,
       haptic: s.haptic !== false,
-      opacity: Number.isFinite(Number(s.opacity)) ? Math.max(0.2, Math.min(0.95, Number(s.opacity))) : d.settings.opacity
+      opacity: Number.isFinite(Number(s.opacity)) ? Math.max(0.2, Math.min(0.95, Number(s.opacity))) : d.settings.opacity,
+      btnScale: [0.8, 1, 1.25].indexOf(Number(s.btnScale)) >= 0 ? Number(s.btnScale) : d.settings.btnScale
     };
     out.updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0;
     return out;

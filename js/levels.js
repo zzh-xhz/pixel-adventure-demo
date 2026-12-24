@@ -154,8 +154,8 @@
       build(a) {
         a.ground(0, 129);
         a.gap(30, 32); a.gap(74, 76); a.gap(108, 109);
-        a.conveyor(12, 22, 14, 'right'); a.conveyor(48, 58, 14, 'left');
-        a.conveyor(88, 98, 14, 'right');
+        a.conveyor(12, 22, 15, 'right'); a.conveyor(48, 58, 15, 'left');
+        a.conveyor(88, 98, 15, 'right');
         a.bricks(8, 20, 10, 'B?B?B'); a.coins(8, 20, 9); a.fireBlock(15, 10);
         a.pipe(26, 3, 15, true); a.pipe(64, 3, 15, true); a.pipe(102, 3, 15, true);
         a.spring(36, 14); a.spring(80, 14);
@@ -245,7 +245,7 @@
         a.ground(0, 143); a.fill(0, 0, 143, 0, '#');
         a.gap(38, 42); a.lava(38, 42); a.gap(88, 92); a.lava(88, 92);
         a.fill(36, 14, 44, 14, 'X'); a.fill(86, 14, 94, 14, 'X');
-        a.conveyor(10, 24, 14, 'right'); a.conveyor(52, 66, 14, 'left'); a.conveyor(104, 118, 14, 'right');
+        a.conveyor(10, 24, 15, 'right'); a.conveyor(52, 66, 15, 'left'); a.conveyor(104, 118, 15, 'right');
         a.bricks(8, 20, 10, 'B?B?B'); a.fireBlock(14, 10);
         a.bricks(48, 60, 9, 'B?B?B'); a.coins(48, 60, 8);
         a.bricks(98, 110, 10, 'B?B?B'); a.hidden(104, 10, 'star');
