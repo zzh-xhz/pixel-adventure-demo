@@ -8,7 +8,8 @@
     PERF_DEGRADE: true,
     ROLE_COUPLING: true,
     LEVEL_JSON: true,        // 12 关独立 JSON + 就绪门禁
-    LEVEL_MECHANICS: true    // 星币 / 扔出物平台 / 相位门 / 弹幕 Boss / 连踩补时
+    LEVEL_MECHANICS: true,   // 星币 / 扔出物平台 / 相位门 / 弹幕 Boss / 连踩补时
+    DAILY_CHALLENGE: true    // 每日挑战：确定性生成 + 独立存档，置 false 隐藏入口
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -64,6 +65,20 @@
     comboTimeBonusFrames: 120,   // 连踩达标补时（帧）
     comboBonusAt: 3,             // 触发补时的连踩数
     respawnInvulnFrames: 90,     // 检查点复活无敌帧
+
+    // 每日挑战（单日可重复循环模式）
+    dailyRoomCount: 3,           // 每天组合的房间段数
+    dailyTimeLimitSec: 90,       // 单局倒计时上限（秒）
+    dailyParTimeSec: 50,         // 速通星尘奖励线（秒）
+    dailyMinTargetSec: 30,       // 目标单局时长下限
+    dailyMaxTargetSec: 60,       // 目标单局时长上限
+    dailyLeaderboardDays: 7,     // 本地榜单保留天数
+    dailyStardustBase: 20,       // 通关基础星尘
+    dailyStardustPerCombo: 4,    // 每级最大连踩星尘
+    dailyStardustPerSwitch: 2,   // 每次切界星尘（有上限，防刷）
+    dailyStardustSwitchCap: 12,  // 切界星尘计入上限次数
+    dailyStardustSpeedBonus: 15, // par 内通关奖励
+    dailyCodePrefix: 'DC1',      // 挑战码前缀，与主存档 PA1: 完全区分
 
     // 性能降级
     lowFpsThreshold: 45,

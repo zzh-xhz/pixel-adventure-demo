@@ -7,9 +7,10 @@
   const Render = global.Render;
   const Levels = global.Levels;
   const Entities = global.Entities;
+  const Daily = global.Daily;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v9';
+  const BUILD = 'v10';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -34,6 +35,8 @@
     rotateDismissed: false,
     menuFrame: 0,
     levelsReady: false,
+    // 每日挑战：房间库、专用 game adapter 与结算结果，与主存档完全隔离
+    daily: { active: false, rooms: null, adapter: null, result: null, built: null },
     perf: { last: 0, samples: [], fps: 60, low: false }
   };
   global.Game = Game;
@@ -234,8 +237,11 @@
         persist();
         Audio.setSettings(s);
         if (Game.state === 'playing' && s.bgm) {
-          const lv = Levels[Game.levelIndex];
-          if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
+          if (Game.daily.active) { Audio.startBgm('grass'); }
+          else {
+            const lv = Levels[Game.levelIndex];
+            if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
+          }
         }
         renderSettings();
       });
@@ -281,6 +287,114 @@
     list.appendChild(sizeRow);
   }
 
+  // ===== 每日挑战：独立 game adapter，World 拿不到 Game/Game.save，主存档零写入 =====
+  function makeDailyAdapter() {
+    const a = {
+      save: Object.assign({}, Game.save, { lives: 3, checkpoint: null }),
+      audio: Audio,
+      persist() {},                       // 明确不写主存档
+      onMilestone() {}, onReward() {}, onStuck() {}, onBossDefeated() {},
+      onCheckpoint(col, row) { a.save.checkpoint = { col, row }; },
+      onPlayerDead() { dailyDead(); },
+      onLevelClear(w) { dailyClear(w); }
+    };
+    return a;
+  }
+
+  function renderDaily() {
+    const sub = $('daily-sub'), stats = $('daily-stats'), board = $('daily-board'), cmp = $('daily-compare');
+    if (!Daily || !sub || !stats || !board || !cmp) return;
+    const info = Daily.info();
+    const built = Game.daily.rooms ? Daily.build(info.date, Game.daily.rooms) : null;
+    sub.textContent = info.date + ' · 种子 ' + info.seed + (built ? ' · 关卡 ' + built.hash : ' · 房间加载中');
+    const r = info.record;
+    stats.textContent =
+      '星尘 ' + info.stardust + '\n' +
+      '今日最佳 ' + (r && r.bestTime != null ? r.bestTime + 's' : '—') +
+      ' · 最大连踩 x' + (r ? r.maxCombo : 0) +
+      ' · 切界 ' + (r ? r.maxSwitches : 0) + ' 次' +
+      ' · 已玩 ' + (r ? r.plays : 0) + ' 局\n' +
+      (built ? '房间 ' + built.roomIds.join(' / ') : '房间加载中') +
+      (Game.daily.result ? '\n本局 ' + Game.daily.result.time + 's · +' + Game.daily.result.gain + ' 星尘' : '') +
+      (info.shared.length ? '\n分享记录 ' + info.shared.length + ' 条' : '');
+    board.innerHTML = '';
+    for (const d of info.board) {
+      const row = document.createElement('div');
+      row.className = 'daily-row' + (d.isToday ? ' today' : '');
+      const date = document.createElement('span');
+      date.className = 'd-date';
+      date.textContent = d.date.slice(4, 6) + '/' + d.date.slice(6, 8) + (d.isToday ? ' 今日' : '');
+      const val = document.createElement('span');
+      val.className = 'd-time';
+      val.textContent = d.bestTime != null
+        ? d.bestTime + 's · 连踩 x' + d.maxCombo + ' · 切界 ' + d.maxSwitches
+        : '—';
+      row.appendChild(date); row.appendChild(val);
+      board.appendChild(row);
+    }
+    cmp.textContent = info.compare.text;
+  }
+
+  function leaveDaily() {
+    if (!Game.daily.active) return;
+    Game.daily.active = false;
+    Game.daily.adapter = null;
+    Game.world = null;
+  }
+
+  function startDaily() {
+    if (!Daily || !Daily.enabled()) { toast('每日挑战未启用'); return; }
+    if (!Game.daily.rooms) { toast('房间数据加载中，请稍候', 1600); return; }
+    const info = Daily.info();
+    const built = Daily.build(info.date, Game.daily.rooms);
+    const adapter = makeDailyAdapter();
+    Game.daily.active = true;
+    Game.daily.adapter = adapter;
+    Game.daily.built = built;
+    Game.daily.result = null;
+    Game.world = new Entities.World(built.def, adapter, null);
+    Game.state = 'playing';
+    E.Input.releaseAll();
+    showScreen(null);
+    Audio.ensure();
+    tryLockLandscape();
+    Audio.startBgm('grass');
+    resize();
+  }
+
+  function dailyDead() {
+    const a = Game.daily.adapter;
+    if (!a) return;
+    a.save.lives = Math.max(0, a.save.lives - 1);
+    if (a.save.lives <= 0) {
+      leaveDaily();
+      Audio.stopBgm();
+      Game.state = 'daily';
+      renderDaily();
+      showScreen('screen-daily');
+      toast('今日挑战失败，可以再来一次', 2200);
+      return;
+    }
+    const cp = a.save.checkpoint;
+    if (Game.world && typeof Game.world.respawnAt === 'function') {
+      Game.world.respawnAt(cp);
+      E.Input.releaseAll();
+      toast(cp ? '回到检查点' : '重新出发', 1400);
+    }
+  }
+
+  function dailyClear(world) {
+    Audio.stopBgm();
+    Audio.play('clear');
+    const res = Daily.settle(world);
+    Game.daily.result = res;
+    leaveDaily();
+    Game.state = 'daily';
+    renderDaily();
+    showScreen('screen-daily');
+    toast('挑战完成 ' + res.time + 's · +' + res.gain + ' 星尘', 2600);
+  }
+
   function startLevel(index, checkpoint) {
     // 就绪门禁：12 个 JSON 全部加载完成前不允许用旧/空关卡数据开局
     if (!Game.levelsReady || Levels.length < 12) { toast('关卡数据加载中，请稍候', 1600); return; }
@@ -315,6 +429,7 @@
     Game.state = 'playing';
     showScreen(null);
     Audio.ensure();
+    if (Game.daily.active) { Audio.startBgm('grass'); return; }
     const lv = Levels[Game.levelIndex];
     if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
   }
@@ -349,6 +464,8 @@
   }
 
   function onLevelClear(world) {
+    // 防御式分流：正常路径下 World 拿到的是 daily adapter，不会走到这里
+    if (Game.daily.active) { dailyClear(world); return; }
     Audio.stopBgm();
     Audio.play('clear');
     const idx = Game.levelIndex;
@@ -436,6 +553,30 @@
       startLevel(0, null);
     });
     onClick('btn-levels', () => { Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-daily', () => {
+      if (!Daily || !Daily.enabled()) { toast('每日挑战未启用'); return; }
+      Game.state = 'daily'; renderDaily(); showScreen('screen-daily');
+    });
+    onClick('btn-daily-back', () => {
+      leaveDaily(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu');
+    });
+    onClick('btn-daily-start', startDaily);
+    // 复用存档码的 prompt 复制/粘贴交互范式；只读独立 store，不碰主存档
+    onClick('btn-daily-copy', () => {
+      const code = Daily && Daily.bestCode();
+      if (!code) { toast('今天还没有成绩，先完成一局吧'); return; }
+      if (global.prompt) global.prompt('复制下方挑战码，可分享给朋友：', code);
+      else toast('当前环境不支持弹窗复制');
+    });
+    onClick('btn-daily-import', () => {
+      if (!global.prompt) return;
+      const code = global.prompt('粘贴挑战码：', '');
+      if (!code) return;
+      const rec = Daily && Daily.importCode(code);
+      if (!rec) { toast('挑战码无效'); return; }
+      renderDaily();
+      toast('已收录分享记录：' + rec.time + 's');
+    });
     onClick('btn-levels-back', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
     onClick('btn-settings', () => { Game.prevState = 'menu'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
     onClick('btn-pause-settings', () => { Game.prevState = 'paused'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
@@ -464,9 +605,9 @@
 
     onClick('pause-btn', pauseGame);
     onClick('btn-resume', resumeGame);
-    onClick('btn-restart', () => startLevel(Game.levelIndex, null));
-    onClick('btn-pause-levels', () => { Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    onClick('btn-pause-menu', () => { Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-restart', () => { if (Game.daily.active) startDaily(); else startLevel(Game.levelIndex, null); });
+    onClick('btn-pause-levels', () => { leaveDaily(); Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-pause-menu', () => { leaveDaily(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
     onClick('btn-next', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
     onClick('btn-clear-retry', () => startLevel(Game.levelIndex, null));
@@ -554,7 +695,8 @@
         sampleFps();
         try {
           if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'clear' || Game.state === 'gameover')) {
-            Render.drawWorld(ctx, Game.world, Game);
+            Render.drawWorld(ctx, Game.world,
+              Game.daily.active && Game.daily.adapter ? Game.daily.adapter : Game);
           } else {
             drawMenuBackdrop();
           }
@@ -587,6 +729,15 @@
         if (Game.state === 'levels') renderLevels();
       }).catch((e) => {
         toast('关卡数据加载失败：' + ((e && e.message) || e) + '，请联网刷新', 6000);
+      });
+    }
+    // 房间模块库异步就绪；失败只影响每日挑战，不阻塞主流程
+    if (Daily && Daily.enabled()) {
+      Daily.loadRooms().then((lib) => {
+        Game.daily.rooms = lib;
+        if (Game.state === 'daily') renderDaily();
+      }).catch((e) => {
+        toast('每日房间加载失败：' + ((e && e.message) || e), 4000);
       });
     }
   }

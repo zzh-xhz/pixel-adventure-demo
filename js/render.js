@@ -653,7 +653,9 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#000';
     const line1 = 'SCORE ' + score + '     COINS x' + coins + '     WORLD ' + world.def.world +
-      '     TIME ' + secs + (world.mech ? '     ★币 ' + world.mech.gotCount + '/3' : '');
+      '     TIME ' + secs +
+      (world.mech && world.mech.enabled ? '     ★币 ' + world.mech.gotCount + '/3' : '') +
+      (world.def.daily ? '     每日' : '');
     ctx.fillText(line1, 6, 8);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(line1, 5, 7);
