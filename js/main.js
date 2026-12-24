@@ -16,7 +16,7 @@
   const Accessibility = global.Accessibility;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v13';
+  const BUILD = 'v14';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};

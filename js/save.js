@@ -43,7 +43,8 @@
     const from = Number(raw.version);
     const out = Object.assign({}, raw);
     out.version = VERSION;
-    out.migratedFrom = Number.isFinite(from) && from > 0 ? from : 1;
+    // 已是 v7 时不再改写 migratedFrom，保证 migrate(migrate(v6)) 逐字段一致
+    if (from !== VERSION) out.migratedFrom = Number.isFinite(from) && from > 0 ? from : 1;
     if (!Array.isArray(out.starCoins)) out.starCoins = defaults().starCoins;
     if (typeof out.speedrunUnlocked !== 'boolean') out.speedrunUnlocked = false;
     if (typeof out.speedrunBest !== 'number') out.speedrunBest = null;

@@ -425,31 +425,31 @@
  },
  "entities": [
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 19,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 35,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 56,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 66,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 92,
    "y": 14,
    "layer": "both"

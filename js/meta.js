@@ -241,6 +241,9 @@
   }
   function talentKind(kind) { return talentLevel(kind) > 0; }
 
+  // 已解锁房间模块：每日按标签过滤进池，深渊用于同层优先出场（12 房库不能减量）
+  function roomPriority() { return store().unlocked.rooms.slice(); }
+
   function clear() {
     // 内容来自 JSON，清除只作用于本地账本
     try { global.localStorage.removeItem(KEY); return true; }
@@ -251,6 +254,6 @@
     PATH, KEY, VERSION, KINDS, enabled, loadContent, setContent, getContent,
     dateKey, defaultStore, sanitize, store, saveStore,
     addStardust, balance, spend, itemOf, isUnlocked, talentLevel, unlock, setActive, active,
-    goals, onEvent, roomLib, skinPalette, themePalette, titleOf, talentKind, clear
+    goals, onEvent, roomLib, roomPriority, skinPalette, themePalette, titleOf, talentKind, clear
   };
 })(typeof window !== 'undefined' ? window : globalThis);

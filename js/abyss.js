@@ -77,14 +77,20 @@
     });
   }
 
-  // 分层洗牌：每层内部顺序由种子决定，层与层之间难度递增
-  function pickRooms(lib, seed) {
+  // 分层洗牌：每层内部顺序由种子决定，层与层之间难度递增；
+  // prio 是已解锁房间模块，解锁项在同一层内优先出场（12 房库不减量，只改顺序）
+  function pickRooms(lib, seed, prio) {
     const rng = mulberry32(seed);
     const tiers = [1, 2, 3].map((t) => lib.rooms.filter((r) => r.tier === t));
     for (const group of tiers) {
       for (let i = group.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         const tmp = group[i]; group[i] = group[j]; group[j] = tmp;
+      }
+      // 洗牌后把已解锁模块稳定地提到本层前段：解锁项确实更早出场，且顺序仍完全确定
+      if (prio && prio.length) {
+        const rank = (r) => { const i = prio.indexOf(r.id); return i < 0 ? 999 : i; };
+        group.sort((a, b) => rank(a) - rank(b));
       }
     }
     const out = [];
@@ -150,9 +156,11 @@
     if (on) RG.validateLib(lib);
     const s = (Number(seed) >>> 0) || 1;
     const tries = on ? RG.MAX_TRIES : 1;
+    const prio = (global.Meta && global.Meta.enabled() && global.Meta.roomPriority)
+      ? global.Meta.roomPriority() : [];
     let last = null;
     for (let attempt = 0; attempt < tries; attempt++) {
-      const built = assemble(pickRooms(lib, on ? RG.attemptSeed(s, attempt) : s), lib, s);
+      const built = assemble(pickRooms(lib, on ? RG.attemptSeed(s, attempt) : s, prio), lib, s);
       if (!on) return built;
       const v = RG.verify(built);
       built.reachability = {

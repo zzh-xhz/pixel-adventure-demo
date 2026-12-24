@@ -13,7 +13,7 @@
 
   // 实体 type → 运行时瓦片字符（瓦片种类，不是坐标）
   const TILE_ENTITY = {
-    goomba: 'E', koopa: 'K', piranha: 'R', spiky: 'I', cannon: 'A', ghost: 'V',
+    walker: 'E', turtle: 'K', snapper: 'R', spiky: 'I', cannon: 'A', ghost: 'V',
     statueGuard: 'L', bulletBoss: 'L', coreBoss: 'L'
   };
   // 由 js/mechanics.js 消费的新机制实体，不写进瓦片网格

@@ -522,25 +522,25 @@
  },
  "entities": [
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 18,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 20,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 22,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 50,
    "y": 14,
    "layer": "both"

@@ -501,25 +501,25 @@
  },
  "entities": [
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 16,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 44,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 72,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 108,
    "y": 14,
    "layer": "both"

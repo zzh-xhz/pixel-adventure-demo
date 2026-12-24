@@ -269,12 +269,12 @@
   };
 
   const ENEMY_ART = {
-    goomba: [
+    walker: [
       '....nnnn....', '..nnnnnnnn..', '.nnnnnnnnnn.', '.nnwwnnwwnn.',
       '.nnwknnwknn.', '.nnnnnnnnnn.', '..nnssssnn..', '.nnnnnnnnnn.',
       'nnnnnnnnnnnn', 'nnnnnnnnnnnn', '.nnn....nnn.', '.nn......nn.'
     ],
-    koopa: [
+    turtle: [
       '....ssss....', '...ssksskk..', '...sssssss..', '...ssssss...',
       '..vvvvvvvv..', '.vvVVvvVVvv.', '.vvvvvvvvvv.', '.ssvvvvvvss.',
       '..vvvvvvvv..', '..ss....ss..', '.sss....sss.', '............'
@@ -606,7 +606,7 @@
     const x = Math.round(e.x - cam), y = Math.round(e.y);
     if (x + 30 < 0 || x > E.WIDTH + 30) return;
     const pal = { r: '#e8443c', R: '#a8241c', s: '#f5d78c', k: '#1a1520', w: '#ffffff', v: '#38a852', V: '#a8e878', n: '#8a4f2b', o: '#ffd84d', y: '#ffd84d' };
-    if (e.type === 'piranha') {
+    if (e.type === 'snapper') {
       rect(ctx, x + 3, y + 3, 8, 12, '#d83c4c');
       rect(ctx, x + 1, y + 6, 3, 4, '#ffffff');
       rect(ctx, x + 10, y + 6, 3, 4, '#ffffff');
@@ -631,13 +631,13 @@
       rect(ctx, x, y + 9, e.w, 5, '#8a4f2b');
       return;
     }
-    if (e.type === 'koopa') {
+    if (e.type === 'turtle') {
       if (e.state === 'shell' || e.state === 'sliding') {
         rect(ctx, x, y + 3, 12, 11, '#38a852');
         rect(ctx, x + 2, y + 4, 8, 4, '#a8e878');
         rect(ctx, x + 1, y + 12, 10, 2, '#5d2f9e');
       } else {
-        drawArt(ctx, ENEMY_ART.koopa, pal, x, y, 1, e.facing > 0);
+        drawArt(ctx, ENEMY_ART.turtle, pal, x, y, 1, e.facing > 0);
       }
       return;
     }
@@ -645,7 +645,7 @@
       drawArt(ctx, ENEMY_ART.spiky, pal, x, y, 1, e.facing > 0);
       return;
     }
-    drawArt(ctx, ENEMY_ART.goomba, pal, x, y, 1, false);
+    drawArt(ctx, ENEMY_ART.walker, pal, x, y, 1, false);
   }
 
   function drawBoss(ctx, b, cam, frame) {

@@ -500,7 +500,7 @@
  },
  "entities": [
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 20,
    "y": 14,
    "layer": "both"

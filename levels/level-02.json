@@ -526,19 +526,19 @@
  },
  "entities": [
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 30,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "goomba",
+   "type": "walker",
    "x": 48,
    "y": 14,
    "layer": "both"
   },
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 62,
    "y": 14,
    "layer": "both"
@@ -550,7 +550,7 @@
    "layer": "both"
   },
   {
-   "type": "koopa",
+   "type": "turtle",
    "x": 104,
    "y": 14,
    "layer": "both"

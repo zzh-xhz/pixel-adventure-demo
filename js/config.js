@@ -34,8 +34,8 @@
     // 双界切换
     phaseBufferMs: 80,          // 预输入缓冲时长
     phaseHitStunFrames: 12,      // 受击硬直，期间只缓存不切
-    ejectStepPx: 6,              // phase_eject 每帧最大推出距离
-    ejectMaxFrames: 12,          // 推出尝试上限
+    ejectStepPx: 3,              // phase_eject 每帧最大推出距离（收紧到最高点窗口）
+    ejectMaxFrames: 3,           // 推出尝试上限：过深的冲突直接回滚，不靠推出救回下降段切界
     ejectInvulnFrames: 24,       // 推出期间无敌
     inactiveAlpha: 0.25,         // 非激活层轮廓透明度
     invertFrames: 3,            // 切界全屏反色帧数
@@ -149,5 +149,22 @@
     colorBlindAlpha: 0.9           // 色盲高对比：纹理/边框不透明度
   };
 
-  global.Config = { FEATURES, TUNING };
+  // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
+  // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
+  const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',
+    'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
+    'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE'];
+  let compareV6 = false;
+  function setCompareV6(on) {
+    compareV6 = !!on;
+    for (const k of COMPARE_KEYS) FEATURES[k] = !compareV6;
+    return compareV6;
+  }
+  try {
+    const q = (global.location && global.location.search) || '';
+    if (/[?&]v6=1(?:&|$)/.test(q)) setCompareV6(true);
+  } catch (e) { /* 无 location 的环境按默认全开 */ }
+
+  global.Config = { FEATURES, TUNING, COMPARE_KEYS,
+    isCompareV6: () => compareV6, setCompareV6 };
 })(typeof window !== 'undefined' ? window : globalThis);

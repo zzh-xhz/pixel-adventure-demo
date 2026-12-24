@@ -368,9 +368,9 @@
 
       this.map.forEachTile((tile, c, r) => {
         if (tile === 'C' || tile === 'N' || tile === 'Y') return;
-        if (tile === 'E') { this.enemies.push(this.makeEnemy('goomba', c, r)); this.map.set(c, r, '.'); }
-        else if (tile === 'K') { this.enemies.push(this.makeEnemy('koopa', c, r)); this.map.set(c, r, '.'); }
-        else if (tile === 'R') { this.enemies.push(this.makeEnemy('piranha', c, r)); this.map.set(c, r, '.'); }
+        if (tile === 'E') { this.enemies.push(this.makeEnemy('walker', c, r)); this.map.set(c, r, '.'); }
+        else if (tile === 'K') { this.enemies.push(this.makeEnemy('turtle', c, r)); this.map.set(c, r, '.'); }
+        else if (tile === 'R') { this.enemies.push(this.makeEnemy('snapper', c, r)); this.map.set(c, r, '.'); }
         else if (tile === 'I') { this.enemies.push(this.makeEnemy('spiky', c, r)); this.map.set(c, r, '.'); }
         else if (tile === 'A') { this.enemies.push(this.makeEnemy('cannon', c, r)); this.map.set(c, r, '.'); }
         else if (tile === 'V') { this.enemies.push(this.makeEnemy('ghost', c, r)); this.map.set(c, r, '.'); }
@@ -388,9 +388,9 @@
     makeEnemy(type, c, r) {
       const e = {
         type, x: c * T + 2, y: (r + 1) * T - 14,
-        w: type === 'piranha' || type === 'cannon' ? 14 : 12,
-        h: type === 'piranha' || type === 'cannon' ? 16 : 14,
-        vx: type === 'koopa' ? -0.75 : -0.62, vy: 0,
+        w: type === 'snapper' || type === 'cannon' ? 14 : 12,
+        h: type === 'snapper' || type === 'cannon' ? 16 : 14,
+        vx: type === 'turtle' ? -0.75 : -0.62, vy: 0,
         facing: -1, state: 'walk', timer: 0, phase: c * 0.7,
         baseY: (r + 1) * T - 16, homeX: c * T + 2, dead: false, onGround: false
       };
@@ -846,7 +846,7 @@
         if (f.x < this.cameraX - 20 || f.x > this.cameraX + E.WIDTH + 20) f.life = 0;
         for (const e of this.enemies) {
           if (e.dead || e.state === 'squashed') continue;
-          const weakOnly = f.kind === 'orb' && e.type !== 'goomba' && e.type !== 'ghost';
+          const weakOnly = f.kind === 'orb' && e.type !== 'walker' && e.type !== 'ghost';
           if (weakOnly) continue;
           if (E.aabb(f, e)) {
             this.killEnemy(e, f.kind === 'fire' ? 400 : 200);
@@ -883,7 +883,7 @@
         if (e.dead) continue;
         if (e.state === 'squashed') { e.timer--; continue; }
 
-        if (e.type === 'piranha') {
+        if (e.type === 'snapper') {
           e.phase += 0.045;
           const near = Math.abs((e.x + 7) - (p.x + 6)) < 150;
           const emerge = near ? Math.max(0, Math.sin(e.phase)) : 0;
@@ -956,10 +956,10 @@
         this.addShake(4, 2.2);
         this.game.audio.haptic(this.game.save.settings.haptic, 14);
         this.game.audio.play('stomp', 1 + Math.min(0.7, (p.combo - 1) * 0.12));
-        if (e.type === 'goomba' || e.type === 'spiky' || e.type === 'ghost') { e.state = 'squashed'; e.timer = 24; }
+        if (e.type === 'walker' || e.type === 'spiky' || e.type === 'ghost') { e.state = 'squashed'; e.timer = 24; }
         else if (e.state === 'shell') { e.state = 'sliding'; e.vx = (p.facing || 1) * 4.1; this.game.audio.play('kick'); }
         else { e.state = 'shell'; e.vx = 0; e.h = 14; }
-      } else if (e.type === 'koopa' && e.state === 'shell' && Math.abs(e.vx) < 0.01) {
+      } else if (e.type === 'turtle' && e.state === 'shell' && Math.abs(e.vx) < 0.01) {
         e.state = 'sliding';
         e.vx = (p.facing || 1) * 4.1;
         this.game.audio.play('kick');
