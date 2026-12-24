@@ -146,6 +146,9 @@ h2 { font-size: clamp(16px, 4vw, 26px); color: #ffd84d; margin-bottom: 10px; }
 .level-cell .lv-num { font-size: clamp(13px, 3.2vw, 20px); color: #ffd84d; }
 .level-cell .lv-stars { font-size: clamp(9px, 2vw, 13px); color: #ffd84d; letter-spacing: 1px; }
 .level-cell .lv-name { font-size: clamp(8px, 1.9vw, 11px); color: #b8c4ec; font-weight: 500; }
+/* 选关两项信息：推荐角色 + 已用角色通关记录，小字避免撑破 4 列格 */
+.level-cell .lv-recommend { font-size: clamp(7px, 1.6vw, 10px); color: #8cf0ff; font-weight: 600; }
+.level-cell .lv-cleared { font-size: clamp(7px, 1.5vw, 9px); color: #c8d2f0; font-weight: 500; line-height: 1.2; }
 
 .stars { font-size: clamp(28px, 7vw, 44px); color: #ffd84d; letter-spacing: 6px; text-shadow: 0 3px 0 #a86418; margin: 4px 0 8px; }
 .stat-list { font-size: clamp(11px, 2.5vw, 14px); color: #d8e0ff; line-height: 1.8; white-space: pre-line; }

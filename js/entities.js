@@ -23,6 +23,10 @@
   const ORB_COOLDOWN = P(TU.ORB_COOLDOWN, 26);        // 基础投掷冷却
   const FIRE_COOLDOWN = P(TU.FIRE_COOLDOWN, 12);       // 火球冷却
   const HIT_STUN = P(TU.phaseHitStunFrames, 12);
+  // 角色解法参数同样来自 TUNING；预算制保证反复切界不会无限滞空/无限跳
+  const FLOAT_FRAMES = Math.ceil(P(TU.floatMs, 250) / P(TU.FRAME_MS, 1000 / 60));
+  const FLOAT_SCALE = P(TU.floatFallScale, 0.55);
+  const AIR_JUMP_MAX = P(TU.airJumpMaxPerAir, 1);
 
   function makeParticle(x, y, vx, vy, color, life, size) {
     return { x, y, vx, vy, color, life, maxLife: life, size: size || 2 };
@@ -78,6 +82,11 @@
       this.dead = false;
       this.hasKey = false;
       this.combo = 0;
+      // 角色解法状态：落地清空，切界只能在本预算内发放
+      this.floatFrames = 0;
+      this.floatBudgetThisAir = FLOAT_FRAMES;
+      this.airJumpRefresh = false;
+      this.airJumpUsedThisAir = 0;
     }
 
     overlapsSolid(map, y, h) {
@@ -186,8 +195,12 @@
 
       if (input.pressed('jump')) this.jumpBuffer = 8;
       else if (this.jumpBuffer > 0) this.jumpBuffer--;
-      if (this.onGround) { this.coyote = 7; this.jumpsUsed = 0; }
-      else if (this.coyote > 0) this.coyote--;
+      if (this.onGround) {
+        this.coyote = 7; this.jumpsUsed = 0;
+        // 落地清空：悬浮预算与返还跳额度按「每次离地」重置
+        this.floatFrames = 0; this.floatBudgetThisAir = FLOAT_FRAMES;
+        this.airJumpRefresh = false; this.airJumpUsedThisAir = 0;
+      } else if (this.coyote > 0) this.coyote--;
       if (this.doubleJumpFx > 0) this.doubleJumpFx--;
 
       if (this.inWater) {
@@ -214,6 +227,17 @@
         world.game.audio.play('doublejump');
         world.addParticles(this.x + this.w / 2, this.y + this.h - 2, '#ffffff', 9, 2);
         world.addShake(2, 1.2);
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed >= 2 && this.airJumpRefresh &&
+                 this.airJumpUsedThisAir < AIR_JUMP_MAX) {
+        // 噜妹切界返还的空中跳：只在既有二段跳用尽后触发，不动 jumpsUsed/coyote/jumpBuffer 语义
+        this.vy = DOUBLE_JUMP_V * c.djump;
+        this.jumpBuffer = 0;
+        this.jumpHeld = true;
+        this.airJumpRefresh = false;
+        this.airJumpUsedThisAir++;
+        this.doubleJumpFx = 12;
+        world.game.audio.play('doublejump');
+        world.addParticles(this.x + this.w / 2, this.y + this.h - 2, '#c9b4ff', 9, 2);
       }
       if (!input.down('jump') && this.jumpHeld) {
         this.jumpHeld = false;
@@ -223,6 +247,12 @@
       const g = this.inWater ? WATER_GRAVITY : (this.vy < 0 && input.down('jump') ? GRAVITY * 0.62 : GRAVITY);
       const maxFall = this.inWater ? WATER_MAX_FALL : MAX_FALL;
       this.vy = Math.min(maxFall, this.vy + g);
+      // 噜噜悬浮窗口：0.25s 时间窗口内只影响下落速度，预算耗尽后不能再靠切界续命
+      if (this.floatFrames > 0) {
+        this.floatFrames--;
+        if (this.floatBudgetThisAir > 0) this.floatBudgetThisAir--;
+        if (this.vy > 0) this.vy *= FLOAT_SCALE;
+      }
 
       const prevBottom = this.y + this.h;
       E.moveAndCollide(this, world.map, {

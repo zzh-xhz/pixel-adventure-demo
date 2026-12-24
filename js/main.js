@@ -9,7 +9,7 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v7';
+  const BUILD = 'v8';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -193,9 +193,17 @@
       const st = document.createElement('div');
       st.className = 'lv-stars';
       st.textContent = '★'.repeat(Game.save.stars[i]) + '☆'.repeat(3 - Game.save.stars[i]);
+      const rec = document.createElement('div');
+      rec.className = 'lv-recommend';
+      rec.textContent = '推荐 ' + (global.Role ? global.Role.nameOf(global.Role.recommendFor(lv)) : '噜噜');
+      const used = document.createElement('div');
+      used.className = 'lv-cleared';
+      used.textContent = '已通关 ' + (global.Role ? global.Role.clearedNames(Game.save, i) : '—');
       cell.appendChild(num);
       cell.appendChild(nm);
       cell.appendChild(st);
+      cell.appendChild(rec);
+      cell.appendChild(used);
       cell.addEventListener('click', () => startLevel(i, null));
       grid.appendChild(cell);
     });
@@ -350,6 +358,7 @@
     Game.save.unlockedLevel = Math.max(Game.save.unlockedLevel, Math.min(Levels.length - 1, idx + 1));
     Game.save.currentLevel = Math.min(Levels.length - 1, idx + 1);
     Game.save.checkpoint = null;
+    if (global.Role) global.Role.recordClear(Game.save, idx, world.player.char.id);
     persist();
 
     setText('clear-title', idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！');

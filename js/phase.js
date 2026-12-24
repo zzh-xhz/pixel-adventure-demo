@@ -96,6 +96,8 @@
       if (audio.play) audio.play('phase');
       if (audio.crossFade) audio.crossFade(realm, P(T.fadeMs, 120));
     }
+    // 只在切界成功（含 eject 成功）时派发角色解法，回滚路径不会走到这里
+    if (global.Role) global.Role.onPhaseSuccess(world);
   }
 
   function doSwitch(world) {

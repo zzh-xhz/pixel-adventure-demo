@@ -2,7 +2,7 @@
   'use strict';
 
   const KEY = 'pixel-adventure-save-v1';
-  const VERSION = 2;
+  const VERSION = 3;
   const LEVEL_COUNT = 12;
   const CHARACTERS = ['lulu', 'lumei', 'niuniu'];
 
@@ -20,6 +20,8 @@
       bestCombo: 0,
       stars: new Array(LEVEL_COUNT).fill(0),
       bestTimes: new Array(LEVEL_COUNT).fill(null),
+      // v3：每关按角色记录是否已通关，旧档通过 sanitize 自动补全
+      clearedBy: Array.from({ length: LEVEL_COUNT }, () => ({ lulu: false, lumei: false, niuniu: false })),
       settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62, btnScale: 1 },
       updatedAt: 0
     };
@@ -54,6 +56,13 @@
     out.bestTimes = d.bestTimes.map((_, i) => {
       const t = Number(raw.bestTimes && raw.bestTimes[i]);
       return Number.isFinite(t) && t > 0 ? Math.round(t * 10) / 10 : null;
+    });
+    // v1/v2 旧档没有 clearedBy：按三角色全 false 补全，绝不裁剪 36 星与选关进度
+    out.clearedBy = d.clearedBy.map((_, i) => {
+      const row = raw.clearedBy && raw.clearedBy[i] && typeof raw.clearedBy[i] === 'object' ? raw.clearedBy[i] : {};
+      const o = {};
+      for (const id of CHARACTERS) o[id] = row[id] === true;
+      return o;
     });
     const s = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
     out.settings = {
@@ -111,8 +120,8 @@
       const text = String(code || '').trim();
       if (!text.startsWith('PA1:')) return null;
       const parsed = JSON.parse(fromBase64(text.slice(4)));
-      if (!parsed || typeof parsed !== 'object' || (parsed.version !== 1 && parsed.version !== 2)) return null;
-      return sanitize(parsed); // v1 旧档自动迁移到 v2
+      if (!parsed || typeof parsed !== 'object' || [1, 2, 3].indexOf(parsed.version) < 0) return null;
+      return sanitize(parsed); // v1 / v2 旧档自动迁移到 v3
     } catch (e) {
       return null;
     }
