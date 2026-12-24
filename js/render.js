@@ -569,8 +569,37 @@
     drawRealmMark(ctx, theme, world, tile, x, y);
   }
 
+  // 新像素资产取帧：仅美术层切换，不改碰撞盒、锚点与水平翻转方式
+  function redrawPose(frame, opts) {
+    if (opts.death) return 'death';
+    if (opts.hurt) return 'hurt';
+    if (opts.land) return 'land';
+    if (opts.jump) return opts.fall ? 'fall' : 'jump';
+    if (opts.skid) return 'walk' + (Math.floor(frame / 3) % 4);
+    return frame > 0 ? 'walk' + (Math.floor(frame / 3) % 4) : 'idle' + (Math.floor(frame / 20) % 2);
+  }
+  const SKIN_MAP = { r: 'O', R: 'D', s: 'C', S: 'M', b: 'O', B: 'D', y: 'C',
+    Y: 'C', n: 'T', k: 'k', w: 'W', o: 'k' };
+
   function drawCharacter(ctx, id, x, y, w, h, facing, frame, big, opts) {
     opts = opts || {};
+    const newArt = global.CharArt && (!global.Config || !global.Config.FEATURES ||
+      global.Config.FEATURES.CHAR_REDESIGN !== false);
+    if (newArt) {
+      const pose = redrawPose(frame, opts);
+      const rows = global.CharArt.frameOf(id, big ? 'big' : 'small', pose);
+      const pal = Object.assign({}, global.CharArt.PALETTE);
+      const skin = (global.Meta && global.Meta.enabled()) ? global.Meta.skinPalette() : null;
+      if (skin && Object.keys(skin).length) {
+        for (const k of Object.keys(skin)) if (SKIN_MAP[k]) pal[SKIN_MAP[k]] = skin[k];
+      }
+      ctx.save();
+      ctx.translate(Math.round(x + (facing < 0 ? w : 0)), Math.round(y));
+      ctx.scale(facing < 0 ? -1 : 1, 1);
+      drawArt(ctx, rows, pal, 0, 0, 1, false);
+      ctx.restore();
+      return;
+    }
     const artSet = CHAR_ART[id] || CHAR_ART.lulu;
     const base = CHAR_PALETTE[id] || CHAR_PALETTE.lulu;
     const skin = (global.Meta && global.Meta.enabled()) ? global.Meta.skinPalette() : null;
@@ -805,7 +834,9 @@
           ctx.restore();
         }
         drawCharacter(ctx, pl.char.id, pl.x - cam, pl.y, pl.w, pl.h, pl.facing, pl.anim, pl.big, {
-          jump: !pl.onGround, skid: pl.skid
+          jump: !pl.onGround, fall: !pl.onGround && pl.vy > 0, skid: pl.skid,
+          land: world.landFx > 0, hurt: pl.invuln > 0 && world.frame % 4 < 2,
+          death: world.status === 'dying' && pl.dead
         });
         if (pl.doubleJumpFx > 0 && !world.lowFx) {
           const r = Math.max(0, 10 - (12 - pl.doubleJumpFx));

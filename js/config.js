@@ -17,7 +17,8 @@
     ADAPTIVE_DIFFICULTY: true, // 主关连败暗中放宽（无任何玩家侧提示）
     ACCESSIBILITY: true,     // 降低闪光 / 色盲高对比 / 震动 / 字号缩放
     FX_DEGRADE_TOGGLE: true, // 特效降级手动开关（与自动 fps 降级并存）
-    ENEMY_HARD_SPEC: true    // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
+    ENEMY_HARD_SPEC: true,   // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
+    CHAR_REDESIGN: true      // 角色视觉重设计：水豚/凶脸牛像素资产，关闭回退旧形象
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -162,8 +163,8 @@
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
   const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
-    'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
-    'ENEMY_HARD_SPEC'];
+    'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY',     'FX_DEGRADE_TOGGLE',
+    'ENEMY_HARD_SPEC', 'CHAR_REDESIGN'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;
