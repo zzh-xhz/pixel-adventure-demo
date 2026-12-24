@@ -180,6 +180,16 @@ h2 { font-size: clamp(16px, 4vw, 26px); color: #ffd84d; margin-bottom: 10px; }
 .daily-row .d-time { flex: 1 1 auto; text-align: right; }
 #daily-compare { color: #7ef08e; font-weight: 700; }
 
+/* 深渊试炼：三选一增益，纵向三行避免窄面板挤压文字 */
+.abyss-choices { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.abyss-choices .btn { width: 100%; text-align: left; padding: 7px 10px; }
+.abyss-choice-name { color: #ffe58a; font-weight: 800; }
+.abyss-choice-desc {
+  display: block; margin-top: 2px; font-weight: 500;
+  font-size: clamp(8px, 1.8vw, 11px); color: #b8c4ec;
+}
+#abyss-combo { color: #7ef08e; font-weight: 700; }
+
 #rotate-hint {
   position: absolute; inset: 0; z-index: 40;
   background: rgba(8,12,28,.88); display: flex; align-items: center; justify-content: center;

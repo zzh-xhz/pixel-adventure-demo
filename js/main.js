@@ -8,9 +8,11 @@
   const Levels = global.Levels;
   const Entities = global.Entities;
   const Daily = global.Daily;
+  const Abyss = global.Abyss;
+  const AbyssBuffs = global.AbyssBuffs;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v10';
+  const BUILD = 'v11';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -37,6 +39,9 @@
     levelsReady: false,
     // 每日挑战：房间库、专用 game adapter 与结算结果，与主存档完全隔离
     daily: { active: false, rooms: null, adapter: null, result: null, built: null },
+    // 深渊试炼：独立 adapter + 局内增益/房间进度；局面快照只写独立 store
+    abyss: { active: false, rooms: null, adapter: null, run: null, built: null,
+      result: null, pausedByHide: false },
     perf: { last: 0, samples: [], fps: 60, low: false }
   };
   global.Game = Game;
@@ -237,7 +242,8 @@
         persist();
         Audio.setSettings(s);
         if (Game.state === 'playing' && s.bgm) {
-          if (Game.daily.active) { Audio.startBgm('grass'); }
+          if (Game.abyss.active) { Audio.startBgm('castle'); }
+          else if (Game.daily.active) { Audio.startBgm('grass'); }
           else {
             const lv = Levels[Game.levelIndex];
             if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
@@ -395,6 +401,227 @@
     toast('挑战完成 ' + res.time + 's · +' + res.gain + ' 星尘', 2600);
   }
 
+  // ===== 深渊试炼：独立 game adapter，World 拿不到 Game/Game.save =====
+  function makeAbyssAdapter() {
+    const a = {
+      save: Object.assign({}, Game.save, { lives: 1, checkpoint: null }),
+      audio: Audio,
+      persist() {},                       // 明确不写主存档
+      onMilestone() {}, onReward() {}, onStuck() {}, onBossDefeated() {},
+      onCheckpoint(col, row) { a.save.checkpoint = { col, row }; },
+      onPlayerDead() { abyssDead(); },
+      onLevelClear(w) { abyssClear(w); }
+    };
+    return a;
+  }
+
+  function leaveAbyss() {
+    if (!Game.abyss.active && !Game.abyss.run) return;
+    Game.abyss.active = false;
+    Game.abyss.adapter = null;
+    Game.abyss.run = null;
+    Game.abyss.built = null;
+    Game.abyss.pausedByHide = false;
+    Game.world = null;
+  }
+
+  function renderAbyss() {
+    if (!Abyss) return;
+    const info = Abyss.info();
+    const run = Game.abyss.run;
+    const live = Game.abyss.active && Game.world && run;
+    const res = Game.abyss.result;
+    setText('abyss-sub', live
+      ? '种子 ' + run.seed + ' · 关卡 ' + run.hash + ' · 第 ' + run.depth + '/' + Abyss.ROOM_COUNT + ' 层'
+      : '程序拼接 ' + Abyss.ROOM_COUNT + ' 房 · 每 ' + Abyss.BUFF_EVERY + ' 层三选一 · 死亡保留星尘');
+    setText('abyss-stats',
+      '星尘 ' + info.stardust + '\n' +
+      '历史最深 ' + info.bestDepth + ' 层 · 已完成 ' + info.runs + ' 局\n' +
+      (res ? '本次最深 ' + res.depth + ' 层 · 本局星尘 +' + res.earned +
+        (res.cleared ? ' · 已抵达最底层' : ' · 试炼中断') :
+        (live ? '本次最深 ' + run.depth + ' 层 · 已选 ' + run.choicesDone + ' 项增益' :
+          (info.snapshot ? '有未完成的局面，可继续试炼' : '还没有进行中的试炼'))));
+    const board = $('abyss-buffs');
+    if (board) {
+      board.innerHTML = '';
+      const buffs = live ? run.buffs : {};
+      const ids = Object.keys(buffs);
+      if (!ids.length) {
+        const row = document.createElement('div');
+        row.className = 'daily-row';
+        row.textContent = '局内增益：无（死亡后清空）';
+        board.appendChild(row);
+      } else {
+        for (const id of ids) {
+          const b = AbyssBuffs && AbyssBuffs.BY_ID[id];
+          if (!b) continue;
+          const row = document.createElement('div');
+          row.className = 'daily-row';
+          const name = document.createElement('span');
+          name.className = 'd-date';
+          name.textContent = b.name;
+          const val = document.createElement('span');
+          val.className = 'd-time';
+          val.textContent = 'x' + buffs[id];
+          row.appendChild(name); row.appendChild(val);
+          board.appendChild(row);
+        }
+      }
+    }
+    const cs = Abyss.comboTags(live ? run.buffs : {});
+    setText('abyss-combo', cs.length ? cs.map((c) => c.name + '：' + c.text).join('\n') : '');
+
+    const choices = $('abyss-choices');
+    const actions = $('abyss-actions');
+    const pending = live && run.pendingChoices;
+    if (choices) {
+      choices.innerHTML = '';
+      if (pending) {
+        for (const id of run.pendingChoices) {
+          const b = AbyssBuffs && AbyssBuffs.BY_ID[id];
+          if (!b) continue;
+          const btn = document.createElement('button');
+          btn.className = 'btn';
+          const name = document.createElement('span');
+          name.className = 'abyss-choice-name';
+          name.textContent = b.name;
+          const desc = document.createElement('span');
+          desc.className = 'abyss-choice-desc';
+          desc.textContent = b.desc;
+          btn.appendChild(name); btn.appendChild(desc);
+          btn.addEventListener('click', () => chooseBuff(id));
+          choices.appendChild(btn);
+        }
+      }
+      choices.classList.toggle('hidden', !pending);
+    }
+    if (actions) actions.classList.toggle('hidden', !!pending);
+    toggleClass('btn-abyss-resume', 'hidden', !info.snapshot);
+    toggleClass('btn-abyss-giveup', 'hidden', !info.snapshot && !live);
+  }
+
+  function startAbyss(fromSnapshot) {
+    if (!Abyss || !Abyss.enabled()) { toast('深渊试炼未启用'); return; }
+    if (!Game.abyss.rooms) { toast('房间数据加载中，请稍候', 1600); return; }
+    const snap = fromSnapshot ? Abyss.info().snapshot : null;
+    const info = Abyss.info();
+    const seed = snap ? snap.seed : ((Date.now() ^ Math.imul(info.runs + 1, 2654435761)) >>> 0);
+    const built = Abyss.build(seed, Game.abyss.rooms);
+    const adapter = makeAbyssAdapter();
+    let world = null, run = null;
+    if (snap) {
+      const r = Abyss.restore(snap, Game.abyss.rooms, adapter, built);
+      if (r) { world = r.world; run = r.run; }
+      else {
+        const s = Abyss.store();
+        s.snapshot = null;
+        Abyss.saveStore(s);
+        toast('旧局面已失效，开始新试炼', 2000);
+      }
+    }
+    if (!world) {
+      world = new Entities.World(built.def, adapter, null);
+      run = Abyss.newRun(seed, built);
+      Abyss.attach(world, run);
+    }
+    Game.abyss.active = true;
+    Game.abyss.adapter = adapter;
+    Game.abyss.built = built;
+    Game.abyss.run = run;
+    Game.abyss.result = null;
+    Game.abyss.pausedByHide = false;
+    Game.world = world;
+    Game.state = 'playing';
+    E.Input.releaseAll();
+    setText('btn-resume', '继续游戏');
+    showScreen(null);
+    Audio.ensure();
+    tryLockLandscape();
+    Audio.startBgm('castle');
+    resize();
+    if (run.pendingChoices) openBuffChoice();
+  }
+
+  function abyssDead() {
+    const res = Abyss.settle(Game.world, true);
+    Game.abyss.result = res;
+    leaveAbyss();
+    Audio.stopBgm();
+    Game.state = 'abyss';
+    renderAbyss();
+    showScreen('screen-abyss');
+    toast('试炼结束 · 第 ' + res.depth + ' 层（历史最深 ' + res.bestDepth + ' 层）', 2800);
+  }
+
+  function abyssClear(world) {
+    Audio.stopBgm();
+    Audio.play('clear');
+    const res = Abyss.settle(world, false);
+    Game.abyss.result = res;
+    leaveAbyss();
+    Game.state = 'abyss';
+    renderAbyss();
+    showScreen('screen-abyss');
+    toast('抵达最底层 · +' + res.gained + ' 星尘', 2800);
+  }
+
+  function openBuffChoice() {
+    const run = Game.abyss.run;
+    if (!run || !run.pendingChoices) return;
+    Game.state = 'buff';
+    E.Input.releaseAll();
+    Audio.stopBgm();
+    if (Game.world) Abyss.writeSnapshot(Game.world);
+    renderAbyss();
+    showScreen('screen-abyss');
+  }
+
+  function chooseBuff(id) {
+    if (Game.state !== 'buff' || !Game.abyss.active || !Game.world) return;
+    if (!AbyssBuffs || !AbyssBuffs.apply(Game.world, id)) return;
+    Game.abyss.run.event = null;
+    Game.state = 'playing';
+    E.Input.releaseAll();
+    showScreen(null);
+    Audio.ensure();
+    Audio.startBgm('castle');
+    Abyss.writeSnapshot(Game.world);
+    toast('获得增益', 1200);
+  }
+
+  function handleAbyssEvent() {
+    const run = Game.abyss.run;
+    if (!Game.abyss.active || !run || !run.event) return;
+    const ev = run.event;
+    run.event = null;
+    if (ev === 'buffChoice') openBuffChoice();
+  }
+
+  // 切后台：自动暂停 + 写局面快照，返回后由暂停面板的「继续试炼」恢复
+  function autoPauseAbyss() {
+    if (!Game.abyss.active || !Game.world) return;
+    Game.abyss.pausedByHide = true;
+    pauseGame();
+    setText('btn-resume', '继续试炼');
+  }
+
+  function giveUpAbyss() {
+    if (Game.abyss.active && Game.world) {
+      const res = Abyss.settle(Game.world, true);
+      Game.abyss.result = res;
+    } else {
+      const s = Abyss.store();
+      s.snapshot = null;
+      Abyss.saveStore(s);
+      Game.abyss.result = null;
+    }
+    leaveAbyss();
+    Game.state = 'abyss';
+    renderAbyss();
+    showScreen('screen-abyss');
+    toast('已放弃本局，星尘保留', 1800);
+  }
+
   function startLevel(index, checkpoint) {
     // 就绪门禁：12 个 JSON 全部加载完成前不允许用旧/空关卡数据开局
     if (!Game.levelsReady || Levels.length < 12) { toast('关卡数据加载中，请稍候', 1600); return; }
@@ -418,9 +645,12 @@
 
   function pauseGame() {
     if (Game.state !== 'playing') return;
+    // 深渊暂停即落一次局面快照：手动暂停与切后台都走同一条保存链路
+    if (Game.abyss.active && Game.world) Abyss.writeSnapshot(Game.world);
     Game.state = 'paused';
     E.Input.releaseAll();
     Audio.stopBgm();
+    setText('btn-resume', '继续游戏');
     showScreen('screen-pause');
   }
 
@@ -429,6 +659,12 @@
     Game.state = 'playing';
     showScreen(null);
     Audio.ensure();
+    if (Game.abyss.active) {
+      Game.abyss.pausedByHide = false;
+      setText('btn-resume', '继续游戏');
+      Audio.startBgm('castle');
+      return;
+    }
     if (Game.daily.active) { Audio.startBgm('grass'); return; }
     const lv = Levels[Game.levelIndex];
     if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
@@ -464,7 +700,8 @@
   }
 
   function onLevelClear(world) {
-    // 防御式分流：正常路径下 World 拿到的是 daily adapter，不会走到这里
+    // 防御式分流：正常路径下 World 拿到的是模式专用 adapter，不会走到这里
+    if (Game.abyss.active) { abyssClear(world); return; }
     if (Game.daily.active) { dailyClear(world); return; }
     Audio.stopBgm();
     Audio.play('clear');
@@ -561,6 +798,16 @@
       leaveDaily(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu');
     });
     onClick('btn-daily-start', startDaily);
+    onClick('btn-abyss', () => {
+      if (!Abyss || !Abyss.enabled()) { toast('深渊试炼未启用'); return; }
+      Game.state = 'abyss'; renderAbyss(); showScreen('screen-abyss');
+    });
+    onClick('btn-abyss-start', () => startAbyss(false));
+    onClick('btn-abyss-resume', () => startAbyss(true));
+    onClick('btn-abyss-giveup', giveUpAbyss);
+    onClick('btn-abyss-back', () => {
+      leaveAbyss(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu');
+    });
     // 复用存档码的 prompt 复制/粘贴交互范式；只读独立 store，不碰主存档
     onClick('btn-daily-copy', () => {
       const code = Daily && Daily.bestCode();
@@ -605,9 +852,13 @@
 
     onClick('pause-btn', pauseGame);
     onClick('btn-resume', resumeGame);
-    onClick('btn-restart', () => { if (Game.daily.active) startDaily(); else startLevel(Game.levelIndex, null); });
-    onClick('btn-pause-levels', () => { leaveDaily(); Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    onClick('btn-pause-menu', () => { leaveDaily(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-restart', () => {
+      if (Game.abyss.active) startAbyss(false);
+      else if (Game.daily.active) startDaily();
+      else startLevel(Game.levelIndex, null);
+    });
+    onClick('btn-pause-levels', () => { leaveDaily(); leaveAbyss(); Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-pause-menu', () => { leaveDaily(); leaveAbyss(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
     onClick('btn-next', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
     onClick('btn-clear-retry', () => startLevel(Game.levelIndex, null));
@@ -633,10 +884,18 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         E.Input.releaseAll();
-        if (Game.state === 'playing') persist();
+        if (Game.state === 'playing') {
+          if (Game.abyss.active) autoPauseAbyss();
+          else persist();
+        }
+      } else if (Game.abyss.pausedByHide && Game.state === 'paused') {
+        setText('btn-resume', '继续试炼');
       }
     });
-    global.addEventListener('pagehide', () => { if (Game.state === 'playing') persist(); });
+    global.addEventListener('pagehide', () => {
+      if (Game.abyss.active && Game.world) Abyss.writeSnapshot(Game.world);
+      else if (Game.state === 'playing') persist();
+    });
   }
 
   function drawMenuBackdrop() {
@@ -683,6 +942,7 @@
         if (Game.state === 'playing' && Game.world) {
           try {
             Game.world.update(E.Input);
+            if (Game.abyss.active) handleAbyssEvent();
             syncFireButton();
           } catch (e) {
             stepErrors++;
@@ -694,9 +954,11 @@
       () => {
         sampleFps();
         try {
-          if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'clear' || Game.state === 'gameover')) {
+          if (Game.world && (Game.state === 'playing' || Game.state === 'paused' || Game.state === 'buff' ||
+                             Game.state === 'clear' || Game.state === 'gameover')) {
             Render.drawWorld(ctx, Game.world,
-              Game.daily.active && Game.daily.adapter ? Game.daily.adapter : Game);
+              Game.abyss.active && Game.abyss.adapter ? Game.abyss.adapter :
+                (Game.daily.active && Game.daily.adapter ? Game.daily.adapter : Game));
           } else {
             drawMenuBackdrop();
           }
@@ -731,13 +993,21 @@
         toast('关卡数据加载失败：' + ((e && e.message) || e) + '，请联网刷新', 6000);
       });
     }
-    // 房间模块库异步就绪；失败只影响每日挑战，不阻塞主流程
+    // 房间模块库异步就绪；失败只影响各自模式，不阻塞主流程
     if (Daily && Daily.enabled()) {
       Daily.loadRooms().then((lib) => {
         Game.daily.rooms = lib;
         if (Game.state === 'daily') renderDaily();
       }).catch((e) => {
         toast('每日房间加载失败：' + ((e && e.message) || e), 4000);
+      });
+    }
+    if (Abyss && Abyss.enabled()) {
+      Abyss.loadRooms().then((lib) => {
+        Game.abyss.rooms = lib;
+        if (Game.state === 'abyss') renderAbyss();
+      }).catch((e) => {
+        toast('深渊房间加载失败：' + ((e && e.message) || e), 4000);
       });
     }
   }

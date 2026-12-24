@@ -9,7 +9,8 @@
     ROLE_COUPLING: true,
     LEVEL_JSON: true,        // 12 关独立 JSON + 就绪门禁
     LEVEL_MECHANICS: true,   // 星币 / 扔出物平台 / 相位门 / 弹幕 Boss / 连踩补时
-    DAILY_CHALLENGE: true    // 每日挑战：确定性生成 + 独立存档，置 false 隐藏入口
+    DAILY_CHALLENGE: true,   // 每日挑战：确定性生成 + 独立存档，置 false 隐藏入口
+    ABYSS_TRIAL: true        // 深渊试炼：12 房拼接 + 局面快照 + 局内增益，置 false 隐藏入口
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -79,6 +80,37 @@
     dailyStardustSwitchCap: 12,  // 切界星尘计入上限次数
     dailyStardustSpeedBonus: 15, // par 内通关奖励
     dailyCodePrefix: 'DC1',      // 挑战码前缀，与主存档 PA1: 完全区分
+
+    // 深渊试炼（第二条可重复循环模式）
+    abyssRoomCount: 12,          // 单局拼接房间数（9–12 区间上沿）
+    abyssMinTargetSec: 180,      // 目标单局时长下限
+    abyssMaxTargetSec: 300,      // 目标单局时长上限
+    abyssTimeLimitSec: 420,      // 单局倒计时上限（秒），不参与 3–5 分钟标定
+    abyssBuffEveryRooms: 3,      // 每通过几个房间弹一次三选一
+    abyssStardustPerRoom: 6,     // 每通过一房的基础星尘
+    abyssStardustPerDepth: 2,    // 每层深度额外星尘
+    abyssStardustClearBonus: 40, // 通关额外星尘
+    abyssBuffChoiceCount: 3,     // 三选一
+    abyssBaseCoyoteFrames: 7,    // 与 Player.update 的土狼时间基准一致
+    abyssCoyoteBonusFrames: 3,   // 每层「土狼时间 +40ms」约 2.4 帧，取 3 帧
+    abyssJumpLimitBase: 2,       // 原生二段跳上限
+    abyssSpeedScale: 0.08,       // 每层移速加成
+    abyssJumpScale: 0.06,        // 每层跳跃力加成
+    abyssFloatBonusFrames: 5,    // 每层悬浮窗口 +80ms
+    abyssThrowScale: 0.2,        // 每层投掷冷却缩减
+    abyssScoreScale: 0.5,        // 每层得分加成
+    abyssCoinScoreScale: 1,      // 每层金币得分加成
+    abyssTimeBonusFrames: 600,   // 每层每房补时 +10s
+    abyssMagnetTilePerLevel: 2,  // 每层金币磁吸半径（格）
+    abyssBumpRadiusPerLevel: 1,  // 每层顶砖范围（格）
+    abyssPhaseInvulnFrames: 36,  // 切界无敌基础帧数
+    abyssPhaseInvulnPerLevel: 18,// 每层切界无敌追加帧数
+    abyssShockRadiusPx: 48,      // 落地冲击波半径
+    abyssShockPerLevel: 16,      // 每层冲击波半径追加
+    abyssShatterRadiusBase: 1,   // 切界碎砖基础半径（格）
+    abyssStardustMultCap: 4,     // 星尘倍数上限
+    abyssAirJumpPerLevel: 1,     // 每层切界返还空中跳预算（每次离地）
+    abyssComboTags: ['charge', 'air', 'greed'], // 可辨识 combo 流派标签
 
     // 性能降级
     lowFpsThreshold: 45,

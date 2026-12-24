@@ -30,8 +30,8 @@
     const def = world.def;
     const ents = (def.mechanicEntities || []).map((e) => Object.assign({}, e));
     const m = {
-      // 每日挑战只用双界碰撞，不叠四章机关与星币
-      enabled: F.LEVEL_MECHANICS !== false && !def.daily,
+      // 每日挑战与深渊试炼只用双界碰撞，不叠四章机关与星币
+      enabled: F.LEVEL_MECHANICS !== false && !def.daily && !def.abyss,
       mechanic: def.mechanic,
       bossSpec: def.bossSpec || null,
       weakLayer: def.bossSpec ? def.bossSpec.weakLayer : null,

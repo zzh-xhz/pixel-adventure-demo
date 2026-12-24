@@ -151,7 +151,7 @@
       this.inWater = world.isPlayerInWater(this);
       const waterFactor = this.inWater ? 0.72 : 1;
       const running = input.down('run');
-      const maxSpeed = (running ? 3.45 : 2.15) * c.maxRun * (running ? 1 : c.maxWalk) * waterFactor;
+      const maxSpeed = (running ? 3.45 : 2.15) * c.maxRun * (running ? 1 : c.maxWalk) * waterFactor * (this.speedScale || 1);
       const accel = (running ? 0.55 : 0.42) * c.accel * waterFactor;
       const dir = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
 
@@ -196,7 +196,7 @@
       if (input.pressed('jump')) this.jumpBuffer = 8;
       else if (this.jumpBuffer > 0) this.jumpBuffer--;
       if (this.onGround) {
-        this.coyote = 7; this.jumpsUsed = 0;
+        this.coyote = this.coyoteBonusFrames || 7; this.jumpsUsed = 0;
         // 落地清空：悬浮预算与返还跳额度按「每次离地」重置
         this.floatFrames = 0; this.floatBudgetThisAir = FLOAT_FRAMES;
         this.airJumpRefresh = false; this.airJumpUsedThisAir = 0;
@@ -210,16 +210,16 @@
           if (world.frame % 22 === 0) world.game.audio.play('swim');
         }
       } else if (this.jumpBuffer > 0 && this.coyote > 0) {
-        this.vy = -7.15 * c.jump;
+        this.vy = -7.15 * c.jump * (this.jumpScale || 1);
         this.onGround = false;
         this.coyote = 0;
         this.jumpBuffer = 0;
         this.jumpHeld = true;
         this.jumpsUsed = 1;
         world.game.audio.play(this.big ? 'bigjump' : 'jump');
-      } else if (this.jumpBuffer > 0 && this.jumpsUsed < 2) {
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed < (this.jumpLimit || 2)) {
         // 二段跳：空中再起跳一次，抬升约 11 格总高
-        this.vy = DOUBLE_JUMP_V * c.djump;
+        this.vy = DOUBLE_JUMP_V * c.djump * (this.jumpScale || 1);
         this.jumpBuffer = 0;
         this.jumpHeld = true;
         this.jumpsUsed = 2;
@@ -227,10 +227,10 @@
         world.game.audio.play('doublejump');
         world.addParticles(this.x + this.w / 2, this.y + this.h - 2, '#ffffff', 9, 2);
         world.addShake(2, 1.2);
-      } else if (this.jumpBuffer > 0 && this.jumpsUsed >= 2 && this.airJumpRefresh &&
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed >= (this.jumpLimit || 2) && this.airJumpRefresh &&
                  this.airJumpUsedThisAir < AIR_JUMP_MAX) {
         // 噜妹切界返还的空中跳：只在既有二段跳用尽后触发，不动 jumpsUsed/coyote/jumpBuffer 语义
-        this.vy = DOUBLE_JUMP_V * c.djump;
+        this.vy = DOUBLE_JUMP_V * c.djump * (this.jumpScale || 1);
         this.jumpBuffer = 0;
         this.jumpHeld = true;
         this.airJumpRefresh = false;
@@ -287,6 +287,7 @@
     }
 
   hurt(world) {
+    if (global.AbyssBuffs && global.AbyssBuffs.absorbHit(world)) return;
     if (this.invuln > 0 || this.starTimer > 0 || this.dead) return;
     // 受击硬直期间只缓存切界输入，脱离硬直后自动消费
     if (world.phase) world.phase.hitStun = HIT_STUN;
@@ -777,6 +778,8 @@
         this.stuckFrames = 0;
         this.lastX = p.x;
       }
+      // 局内增益钩子：放在固定步长末尾，能读到本帧碰撞后的真实状态
+      if (global.AbyssBuffs) global.AbyssBuffs.update(this, input);
     }
 
     updatePlatforms() {

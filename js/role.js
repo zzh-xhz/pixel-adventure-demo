@@ -59,12 +59,13 @@
   }
 
   // 牛牛：震碎周围 1 格内的 brittle 砖。grid 单份、两界共享，set 后 A/B 同时生效
-  function shatter(world, pl) {
+  function shatter(world, pl, radius) {
+    const rad = radius == null ? RADIUS : Math.max(0, Math.min(4, radius));
     const pc = Math.floor((pl.x + pl.w / 2) / TILE);
     const pr = Math.floor((pl.y + pl.h / 2) / TILE);
     let n = 0;
-    for (let r = pr - RADIUS; r <= pr + RADIUS; r++) {
-      for (let c = pc - RADIUS; c <= pc + RADIUS; c++) {
+    for (let r = pr - rad; r <= pr + rad; r++) {
+      for (let c = pc - rad; c <= pc + rad; c++) {
         if (world.map.get(c, r) !== BRITTLE) continue;
         world.map.set(c, r, '.');
         world.addParticles(c * TILE + 8, r * TILE + 8, '#c86a2c', PARTICLES, 2);

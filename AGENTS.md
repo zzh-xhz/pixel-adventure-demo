@@ -100,3 +100,14 @@
 - 终点旗杆的横向判定窗口只有 8px，高空二段跳能整段越过，撞右墙后永久卡死（实测 20261223 关卡 223 次切界、200s 不结算）。正确修法是把旗杆贴在最后一列，让 `TileMap.get` 的右边界实心格把玩家钳在窗口内；**不要**为此放宽引擎判定或加文字提示。段尾压低天花板只能挡住从下面起跳，挡不住从远处飞过来的弧线。
 - daily def 要给 `Mechanics.attach` 一个关闭开关（`!def.daily`），并且 `render.js` 的 HUD 条件带 `world.mech.enabled`，否则每日关会显示无关的「★币 0/3」。
 - 测试桩校准：新增 `levels/daily-rooms.json` 后，断言「levels 目录 .json 数为 12」会假失败，应按 `/^level-\d+\.json$/` 过滤；`BUILD` 断言随 `?v=` 同步更新。这些是工具期望值变化，不是代码回归。
+
+## 深渊试炼：局面快照与增益流派（v11）
+- 跨会话「局面恢复」不要序列化整张地图：12 房 2640 列的 `grid` 有 4.5 万格。正确做法是**按种子确定性重建 def**，快照只存「玩家字段 + world 标量 + `grid` 相对 `def.grid` 的 mutations + 实体数组 + `phaseTiles` + 界/切界状态 + 局内增益/房间进度」，恢复时 `new World(built.def, adapter, null)` 再灌回。快照必须校验 `built.hash === snap.hash`，房间库一变就拒绝旧局面并清快照，否则会把玩家恢复到另一套几何里。
+- `visibilitychange` 的 hidden 分支原来只有 `releaseAll()+persist()`（写主存档），局面只活在内存 `Game.world` 里；进程被回收即丢失。自动暂停要同时做三件事：落快照到独立 store、`Game.state='paused'`、暂停面板按钮改「继续试炼」；`pagehide` 也要单独落一次快照。三选一面板打开时同样要落快照，并在恢复时 `pendingChoices` 非空即重新弹面板。
+- 增益不要改引擎判定：把 `coyote=7`、`jumpsUsed<2`、`maxSpeed`、`-7.15*c.jump` 这些硬编码常量**字段化**为 `this.coyoteBonusFrames||7`、`this.jumpLimit||2`、`this.speedScale||1`、`this.jumpScale||1`，非深渊时字段 undefined、行为逐字节不变（每日 7/7 标定与主关回归可直接验证）。逐帧增益钩子放 `World.update` 末尾，能读到本帧碰撞后的 `p.onGround` 真实值，用「离地/落地边沿」实现土狼时间、悬浮、落地冲击波。
+- 「切界无敌 + 切界碎砖」用 `world.phase.switches` 的**变化沿**挂钩，不用改 `phase.js`；碎砖复用 `Role.shatter(world, pl, radius)` 加一个可选半径参数（默认仍是 v8 的 1 格）。返还空中跳与悬浮同样按「每次离地预算」发放，避免无冷却切界造成无限跳。
+- **范围类增益会自我连锁放大**：`顶砖范围 +1` 若把 `onPlayerHead` 新产生的 `bumps` 当作下一帧的新事件再传播，bumps 数组指数增长，实测 Node 4GB 堆 OOM。修法是固定本帧初始快照，传播产生的新 bump 当帧就标为已见，并用「当前仍存活的 key」裁剪 seen 集合。凡是「扫描可变数组并调用会往该数组 push 的 API」都要做这个保护。
+- 12 房 × 220 列 = 2640 列，按满跑 3.45 px/帧反推 ≈ 12243 帧 ≈ 204s，实测确定性机器人完整通关 199.3–219.1s，落在 3–5 分钟。房间图案**必须复用已验证的每日图案再填平加长段的深坑**：自造密集机关会让固定策略机器人在坑沿反复死亡，切界次数从 7 次涨到 180 次、500s 不结算；这不是游戏不可通，但会让标定失去意义。
+- 标定口径要写清楚：死亡从最近检查点复活并固定小体型（排除 `respawnAt` 的 `setBig` 形态差异）得 6/7 通关 199.3–219.1s；严格按游戏行为（复活后大体型）只有 3/7 通关 205.1–205.2s。两种口径都落在 3–5 分钟，但**固定策略机器人无法证明真人可通性**，交付时要如实写为「没做到的部分」。
+- 主存档隔离要测「磁盘逐字节」：深渊全流程前后比对 `pixel-adventure-save-v1` 与 `pixel-adventure-daily-v1` 的字符串；`save.js` 与 `daily.js` 一行不改就是最强证据。星尘逐房落袋（`awardRoom` 直接写独立 store），死亡 `settle` 只清 `run.buffs` 和快照、绝不减星尘，因此进程被回收也不丢已赚收益。
+- 测试桩校准（非代码回归）：`BUILD` 断言随 `?v=11` 更新；DOM 桩的 `addEventListener` 要记录回调才能派发 `visibilitychange`/`pagehide`；`World` 拿到的 adapter 回调会清空 `Game.world`，长时间推进的测试桩要覆盖 `onPlayerDead` 或给机器人加坑沿跳跃，否则 `Game.world.update` 会中途读到 null。
