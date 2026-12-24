@@ -9,7 +9,7 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v5';
+  const BUILD = 'v6';
   const canvasEl = $('game');
   const ctx = canvasEl ? canvasEl.getContext('2d') : null;
   // 安全 DOM 访问：页面版本与脚本版本不一致时（缓存错配）不得让整个界面瘫痪
@@ -489,7 +489,12 @@
             drawMenuBackdrop();
           }
         } catch (e) {
-          // 渲染异常也不应中断主循环
+          // 渲染异常不中断主循环，但要给出可诊断提示（静默吞错会让画面定格）
+          if (!Game.renderWarned) {
+            Game.renderWarned = true;
+            toast('绘制异常已恢复：' + ((e && e.message) || e), 3000);
+            setTimeout(() => { Game.renderWarned = false; }, 5000);
+          }
         }
       }
     ).start();

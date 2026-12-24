@@ -270,6 +270,7 @@
       this.status = 'playing';
       this.statusTimer = 0;
       this.flag = null;
+      this.flagProgress = 0;
       this.flagLocked = !!levelDef.boss;
       this.boss = null;
       this.frame = 0;
@@ -544,6 +545,7 @@
       }
       if (this.status === 'clearing') {
         this.statusTimer++;
+        this.flagProgress = Math.min(1, this.flagProgress + 0.012);
         const p = this.player;
         p.vx = 0; p.vy = 0;
         p.y = Math.min(p.y + 1.1, (this.def.rows - 2) * T - p.h);

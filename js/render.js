@@ -685,14 +685,17 @@
           jump: !pl.onGround, skid: pl.skid
         });
         if (pl.doubleJumpFx > 0) {
-          const r = 10 - (12 - pl.doubleJumpFx);
-          ctx.globalAlpha = pl.doubleJumpFx / 12;
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.arc(pl.x - cam + pl.w / 2, pl.y + pl.h, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
+          const r = Math.max(0, 10 - (12 - pl.doubleJumpFx));
+          // 半径必须非负且有限，否则 ctx.arc 会抛 IndexSizeError 导致整帧渲染崩溃
+          if (r > 0) {
+            ctx.globalAlpha = pl.doubleJumpFx / 12;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(pl.x - cam + pl.w / 2, pl.y + pl.h, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
         }
       }
     }
