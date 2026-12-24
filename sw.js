@@ -1,8 +1,8 @@
-const CACHE_NAME = 'pixel-adventure-v5';
+const CACHE_NAME = 'pixel-adventure-v6';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
-  './js/save.js', './js/audio.js', './js/engine.js', './js/entities.js',
-  './js/levels.js', './js/render.js', './js/main.js'
+  './js/save.js?v=5', './js/audio.js?v=5', './js/engine.js?v=5', './js/entities.js?v=5',
+  './js/levels.js?v=5', './js/render.js?v=5', './js/main.js?v=5'
 ];
 
 self.addEventListener('install', (e) => {

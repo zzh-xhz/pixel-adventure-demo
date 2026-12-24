@@ -9,6 +9,7 @@
   const Entities = global.Entities;
 
   const $ = (id) => document.getElementById(id);
+  const BUILD = 'v5';
   const canvasEl = $('game');
   const ctx = canvasEl ? canvasEl.getContext('2d') : null;
   // 安全 DOM 访问：页面版本与脚本版本不一致时（缓存错配）不得让整个界面瘫痪
@@ -461,6 +462,7 @@
       renderMenu();
       showScreen('screen-menu');
       resize();
+      setText('build-info', '版本 ' + BUILD);
       if (Game.degraded) toast('浏览器存储不可用，进度不会持久保存', 3000);
     } catch (e) {
       toast('初始化异常：' + ((e && e.message) || e), 3000);
