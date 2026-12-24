@@ -30,7 +30,8 @@
       starCoins: Array.from({ length: LEVEL_COUNT }, () => new Array(STAR_COIN_COUNT).fill(false)),
       speedrunUnlocked: false,
       speedrunBest: null,
-      settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62, btnScale: 1 },
+      settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62, btnScale: 1,
+        reduceFlash: false, colorBlind: false, fontScale: 1, lowFx: false },
       updatedAt: 0
     };
   }
@@ -113,7 +114,12 @@
       bgm: s.bgm !== false,
       haptic: s.haptic !== false,
       opacity: Number.isFinite(Number(s.opacity)) ? Math.max(0.2, Math.min(0.95, Number(s.opacity))) : d.settings.opacity,
-      btnScale: [0.8, 1, 1.25].indexOf(Number(s.btnScale)) >= 0 ? Number(s.btnScale) : d.settings.btnScale
+      btnScale: [0.8, 1, 1.25].indexOf(Number(s.btnScale)) >= 0 ? Number(s.btnScale) : d.settings.btnScale,
+      // 无障碍与降级选项：缺失时补默认值，v7 存档码/迁移保持幂等
+      reduceFlash: s.reduceFlash === true,
+      colorBlind: s.colorBlind === true,
+      fontScale: [0.9, 1, 1.15, 1.3].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1,
+      lowFx: s.lowFx === true
     };
     out.updatedAt = Number.isFinite(Number(src.updatedAt)) ? Number(src.updatedAt) : 0;
     return out;

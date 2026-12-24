@@ -13,7 +13,10 @@
     ABYSS_TRIAL: true,       // 深渊试炼：12 房拼接 + 局面快照 + 局内增益，置 false 隐藏入口
     META_PROGRESSION: true,  // 局外成长：唯一星尘账本 + 纯外观解锁 + 每日小目标
     ROOM_BFS: true,          // 房间拼接后的跳跃可达性 BFS 校验与确定性重生成
-    TELEMETRY: true          // 本地埋点（不上传、不联网）与死亡热区
+    TELEMETRY: true,         // 本地埋点（不上传、不联网）与死亡热区
+    ADAPTIVE_DIFFICULTY: true, // 主关连败暗中放宽（无任何玩家侧提示）
+    ACCESSIBILITY: true,     // 降低闪光 / 色盲高对比 / 震动 / 字号缩放
+    FX_DEGRADE_TOGGLE: true  // 特效降级手动开关（与自动 fps 降级并存）
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -129,7 +132,21 @@
 
     // 性能降级
     lowFpsThreshold: 45,
-    fpsSampleFrames: 60
+    fpsSampleFrames: 60,
+
+    // 动态难度（仅 12 个主关；玩家侧不显示、不提示、不进埋点）
+    coyoteBaseMs: 116.7,           // 7 帧 @60fps，与 Player.update 的土狼时间基准一致
+    coyoteStepMs: 15,              // 每次连败追加
+    coyoteMaxMs: 160,              // 上限
+    difficultyFailThreshold: 3,    // 连续失败达到 3 次后开始生效
+    difficultyPeriodStep: 0.10,    // 机关触发间隔每次 +10%
+    difficultyPeriodMaxScale: 1.30,// 上限 +30%
+
+    // 无障碍与特效降级
+    fontScales: [0.9, 1, 1.15, 1.3],
+    reduceFlashAlphaScale: 0.25,   // 降低闪光：反色/闪白强度系数
+    reduceFlashShakeScale: 0.3,    // 降低闪光：屏震幅度系数
+    colorBlindAlpha: 0.9           // 色盲高对比：纹理/边框不透明度
   };
 
   global.Config = { FEATURES, TUNING };

@@ -109,11 +109,14 @@
 
   function updateGates(world) {
     const m = world.mech;
+    // 机关触发间隔按世界快照里的难度系数缩放，基础周期不变
+    const scale = world.periodScale || 1;
+    const gateA = Math.round(GATE_A * scale), gateB = Math.round(GATE_B * scale);
     for (const cell of m.gateCells) {
       const g = cell.gate;
       const closed = cell.layer === 'A'
-        ? Math.floor((world.frame + P(g.offsetA, 0)) / GATE_A) % 2 === 0
-        : Math.floor((world.frame + P(g.offsetB, 0)) / GATE_B) % 2 === 0;
+        ? Math.floor((world.frame + P(g.offsetA, 0)) / gateA) % 2 === 0
+        : Math.floor((world.frame + P(g.offsetB, 0)) / gateB) % 2 === 0;
       const t = closed ? 'S' : cell.tile;
       const l = closed ? cell.layer : cell.origin;
       if (world.map.grid[cell.r][cell.c] !== t) world.map.grid[cell.r][cell.c] = t;
@@ -128,10 +131,11 @@
     const ratio = b.hp / (b.maxHp || b.hp || 1);
     m.bossStage = ratio > 0.66 ? 1 : (ratio > 0.33 ? 2 : 3);
     b.stage = m.bossStage;
-    const period = Math.max(40, P(T.bossBulletPeriod, 90) - (m.bossStage - 1) * 17);
+    const scale = world.periodScale || 1;
+    const period = Math.max(40, (P(T.bossBulletPeriod, 90) - (m.bossStage - 1) * 17) * scale);
     m.bossTimer--;
     if (m.bossTimer > 0) return;
-    m.bossTimer = Math.min(period, P(T.bossBulletPeriodFast, 55) + (3 - m.bossStage) * 17);
+    m.bossTimer = Math.min(period, (P(T.bossBulletPeriodFast, 55) + (3 - m.bossStage) * 17) * scale);
     const dir = p.x > b.x ? 1 : -1;
     const bx = b.x + (dir > 0 ? 24 : -6), by = b.y + 12;
     const count = m.bossStage === 1 ? 1 : (m.bossStage === 2 ? 3 : 5);

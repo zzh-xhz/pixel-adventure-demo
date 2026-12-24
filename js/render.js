@@ -351,13 +351,13 @@
     else drawArt(ctx, ART[key] || [], themeOf(theme), x, y, 1, false);
   }
 
-  function drawBackground(ctx, theme, cam, frame) {
+  function drawBackground(ctx, theme, cam, frame, low) {
     const name = theme === 'water' ? 'water' : theme;
     const p = themeOf(name);
     rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, p.sky);
     if (name === 'water') {
       rect(ctx, 0, 80, E.WIDTH, E.HEIGHT - 80, 'rgba(20,80,160,.35)');
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < (low ? 7 : 14); i++) {
         const bx = ((i * 47 - cam * 0.35) % (E.WIDTH + 40) + E.WIDTH + 40) % (E.WIDTH + 40) - 20;
         const by = ((i * 31 - frame * 0.5) % E.HEIGHT + E.HEIGHT) % E.HEIGHT;
         rect(ctx, bx, by, 3, 3, 'rgba(190,235,255,.45)');
@@ -365,7 +365,7 @@
     } else {
       // 云
       const cOff = (cam * 0.22) % 160;
-      for (let i = -1; i < 5; i++) {
+      for (let i = -1; i < (low ? 3 : 5); i++) {
         const x = Math.round(i * 160 - cOff + 30);
         const y = 34 + ((i * 37) % 45);
         rect(ctx, x, y, 28, 8, p.cloud);
@@ -374,7 +374,7 @@
       }
       // 远山
       const hOff = (cam * 0.45) % 128;
-      for (let i = -1; i < 6; i++) {
+      for (let i = -1; i < (low ? 4 : 6); i++) {
         const x = Math.round(i * 128 - hOff);
         rect(ctx, x + 20, 198, 88, 74, p.hill);
         rect(ctx, x + 36, 182, 56, 20, p.hill);
@@ -384,7 +384,7 @@
       // 灌木（草原/天空/沙漠）
       if (name === 'grass' || name === 'sky' || name === 'desert') {
         const bOff = (cam * 0.7) % 96;
-        for (let i = -1; i < 8; i++) {
+        for (let i = -1; i < (low ? 5 : 8); i++) {
           const x = Math.round(i * 96 - bOff + 20);
           rect(ctx, x, 224, 32, 16, p.bush);
           rect(ctx, x + 6, 216, 20, 10, p.bush);
@@ -395,7 +395,7 @@
       // 城堡垛口
       if (name === 'castle') {
         const kOff = (cam * 0.55) % 64;
-        for (let i = -1; i < 10; i++) {
+        for (let i = -1; i < (low ? 6 : 10); i++) {
           const x = Math.round(i * 64 - kOff);
           rect(ctx, x, 164, 14, 108, p.hill2);
           rect(ctx, x - 3, 158, 20, 8, p.hill);
@@ -404,38 +404,61 @@
     }
   }
 
-  // 非激活层只画轮廓：25% 透明度 + 界别线型，玩家可预判另一界几何
+  // 非激活层：预渲染一张半透明轮廓瓦片，逐格只做一次 drawImage，不重绘整张瓦片
+  const ghostCache = {};
+  function getGhostCanvas(seeB, high) {
+    if (typeof document === 'undefined') return null;
+    const key = (seeB ? 'B' : 'A') + '|' + (high ? 'hi' : 'lo');
+    if (ghostCache[key]) return ghostCache[key];
+    const cv = document.createElement('canvas');
+    cv.width = T; cv.height = T;
+    const c = cv.getContext('2d');
+    c.globalAlpha = high ? Math.min(0.75, GHOST_ALPHA + 0.35) : GHOST_ALPHA;
+    c.strokeStyle = seeB ? '#c9b4ff' : '#ffe6a0';
+    c.lineWidth = high ? 2 : 1;
+    if (seeB) c.setLineDash([2, 2]);
+    c.strokeRect(0.5, 0.5, T - 1, T - 1);
+    c.setLineDash([]);
+    // 高对比时轮廓内固定带界别纹理：A 界横线，B 界斜线（不依赖色相）
+    if (high) {
+      c.beginPath();
+      if (seeB) { c.moveTo(3, T - 3); c.lineTo(T - 3, 3); }
+      else { c.moveTo(3, T / 2); c.lineTo(T - 3, T / 2); }
+      c.stroke();
+    }
+    ghostCache[key] = cv;
+    return cv;
+  }
   function drawGhostTile(ctx, tile, c, r, world, cam) {
     if (tile === '.' || (!E.SOLID.has(tile) && !E.HAZARD.has(tile))) return;
     const x = Math.round(c * T - cam), y = r * T;
     if (x + T < -4 || x > E.WIDTH + 4) return;
-    const seeB = world.realm === 'A';
+    const cv = getGhostCanvas(world.realm === 'A', !!world.accColorBlind);
+    if (cv) { ctx.drawImage(cv, x, y); return; }
+    // 无离屏画布的环境退化为单次描边，仍然不重绘瓦片
     ctx.save();
     ctx.globalAlpha = GHOST_ALPHA;
-    ctx.strokeStyle = seeB ? '#c9b4ff' : '#ffe6a0';
+    ctx.strokeStyle = world.realm === 'A' ? '#c9b4ff' : '#ffe6a0';
     ctx.lineWidth = 1;
-    if (seeB) ctx.setLineDash([2, 2]);
     ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
-    ctx.setLineDash([]);
-    if (!world.lowFx) {
-      ctx.beginPath();
-      ctx.moveTo(x + 3, y + T - 3);
-      ctx.lineTo(x + T - 3, y + 3);
-      ctx.stroke();
-    }
     ctx.restore();
   }
 
   // 色相之外的纹理/边框区分：A 界实线横线，B 界亮青斜线
   function drawRealmMark(ctx, theme, world, tile, x, y) {
     if ((theme !== 'phaseA' && theme !== 'phaseB') || !E.SOLID.has(tile)) return;
+    // 降级时省略额外描边；色盲高对比的界别纹理/边框必须保留
+    if (world.lowFx && !world.accColorBlind) return;
     const b = world.realm === 'B';
+    const high = !!world.accColorBlind;
     ctx.save();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = global.Accessibility
+      ? global.Accessibility.markAlpha({ colorBlind: high }) : 0.55;
     ctx.strokeStyle = b ? '#8cf0ff' : '#ffe9a0';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = high ? 2 : 1;
     ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
-    if (!world.lowFx) {
+    // 色盲高对比下纹理即使降级也必须保留；普通模式降级才省略这笔画
+    if (high || !world.lowFx) {
       ctx.beginPath();
       if (b) { ctx.moveTo(x + 2, y + T - 2); ctx.lineTo(x + T - 2, y + 2); }
       else { ctx.moveTo(x + 2, y + T / 2); ctx.lineTo(x + T - 2, y + T / 2); }
@@ -711,19 +734,33 @@
   function drawWorld(ctx, world, game) {
     const dual = !!(world.phase && world.phase.enabled);
     const theme = dual ? (world.realm === 'B' ? 'phaseB' : 'phaseA') : world.def.theme;
-    world.lowFx = !!(game && game.perf && game.perf.low);
+    const ACC = global.Accessibility;
+    const opt = ACC ? ACC.get(game && game.save) : null;
+    // 手动「特效降级」与自动低帧降级合并到同一个开关
+    world.lowFx = ACC ? ACC.fxLow(game && game.save, game && game.perf)
+      : !!(game && game.perf && game.perf.low);
+    world.accColorBlind = !!(opt && opt.colorBlind);
+    const flashK = ACC ? ACC.flashAlpha(opt || {}) : 1;
+    const shakeK = ACC ? ACC.shakeScale(opt || {}) : 1;
     const cam = Math.round(world.cameraX);
     ctx.imageSmoothingEnabled = false;
-    const sx = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag : 0;
-    const sy = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag : 0;
+    const sx = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag * shakeK : 0;
+    const sy = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag * shakeK : 0;
     ctx.save();
     ctx.translate(Math.round(sx), Math.round(sy));
-    drawBackground(ctx, theme, cam, world.frame);
+    drawBackground(ctx, theme, cam, world.frame, world.lowFx);
 
-    world.map.forEachTile((t, c, r) => {
-      if (dual && world.map.inactive(c, r)) drawGhostTile(ctx, t, c, r, world, cam);
-      else drawTile(ctx, t, c, r, world, theme, cam);
-    });
+    // 只遍历可见列：forEachTile 会扫全图（最长 150×17 格），低配机上纯属浪费；
+    // drawTile/drawGhostTile 本就按屏幕坐标裁切，收窄列窗口不改变任何可见输出
+    const c0 = Math.max(0, Math.floor(cam / T) - 1);
+    const c1 = Math.min(world.cols - 1, Math.ceil((cam + E.WIDTH) / T) + 1);
+    for (let c = c0; c <= c1; c++) {
+      for (let r = 0; r < world.rows; r++) {
+        const t = world.map.get(c, r);
+        if (dual && world.map.inactive(c, r)) drawGhostTile(ctx, t, c, r, world, cam);
+        else drawTile(ctx, t, c, r, world, theme, cam);
+      }
+    }
 
     for (const pl of world.platforms) {
       if (pl.layer && pl.layer !== world.realm && pl.layer !== 'both') continue;
@@ -761,7 +798,7 @@
       if (!blink) {
         const star = pl.starTimer > 0 && Math.floor(world.frame / 3) % 2 === 0;
         const col = star ? ['#ff5a5a', '#ffd84d', '#4be07a', '#5ca8ff'][Math.floor(world.frame / 4) % 4] : (pl.fire ? '#ff6b2c' : null);
-        if (col) {
+        if (col && !world.lowFx) {
           ctx.save();
           ctx.globalAlpha = 0.35;
           rect(ctx, pl.x - cam - 1, pl.y - 1, pl.w + 2, pl.h + 2, col);
@@ -770,7 +807,7 @@
         drawCharacter(ctx, pl.char.id, pl.x - cam, pl.y, pl.w, pl.h, pl.facing, pl.anim, pl.big, {
           jump: !pl.onGround, skid: pl.skid
         });
-        if (pl.doubleJumpFx > 0) {
+        if (pl.doubleJumpFx > 0 && !world.lowFx) {
           const r = Math.max(0, 10 - (12 - pl.doubleJumpFx));
           // 半径必须非负且有限，否则 ctx.arc 会抛 IndexSizeError 导致整帧渲染崩溃
           if (r > 0) {
@@ -805,7 +842,7 @@
     ctx.restore();
 
     if (world.flash > 0) {
-      ctx.globalAlpha = Math.min(0.35, world.flash / 30);
+      ctx.globalAlpha = Math.min(0.35, world.flash / 30) * flashK;
       rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, world.flash > 8 ? '#ff5a4a' : '#ffffff');
       ctx.globalAlpha = 1;
     }
@@ -816,6 +853,7 @@
     if (dual && world.phase.invert > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'difference';
+      ctx.globalAlpha = flashK;
       rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, '#ffffff');
       ctx.restore();
     }

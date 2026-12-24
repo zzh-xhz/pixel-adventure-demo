@@ -196,7 +196,7 @@
       if (input.pressed('jump')) this.jumpBuffer = 8;
       else if (this.jumpBuffer > 0) this.jumpBuffer--;
       if (this.onGround) {
-        this.coyote = this.coyoteBonusFrames || 7; this.jumpsUsed = 0;
+        this.coyote = this.coyoteBonusFrames || world.coyoteFrames || 7; this.jumpsUsed = 0;
         // 落地清空：悬浮预算与返还跳额度按「每次离地」重置
         this.floatFrames = 0; this.floatBudgetThisAir = FLOAT_FRAMES;
         this.airJumpRefresh = false; this.airJumpUsedThisAir = 0;
@@ -344,6 +344,10 @@
       this.flagLocked = !!levelDef.boss;
       this.boss = null;
       this.frame = 0;
+      // 动态难度系数只作为世界快照存在；主关之外一律基准值
+      const diff = global.Difficulty ? global.Difficulty.snapshot() : null;
+      this.coyoteFrames = diff ? diff.coyoteFrames : 7;
+      this.periodScale = diff ? diff.periodScale : 1;
       this.warpCooldown = 0;
       this.shake = 0;
       this.shakeMag = 0;
@@ -890,7 +894,7 @@
         if (e.type === 'cannon') {
           e.timer--;
           if (e.timer <= 0 && Math.abs((e.x + 7) - (p.x + 6)) < 230) {
-            e.timer = 150;
+            e.timer = Math.round(150 * (this.periodScale || 1));
             const dir = p.x > e.x ? 1 : -1;
             this.bullets.push({ x: e.x + (dir > 0 ? 14 : -6), y: e.y + 5, w: 6, h: 6, vx: dir * 2.4, life: 160 });
           }
@@ -999,7 +1003,7 @@
       });
       b.timer--;
       if (b.onGround && b.timer <= 0) {
-        b.timer = 110;
+        b.timer = Math.round(110 * (this.periodScale || 1));
         b.vy = -6.0;
         this.bullets.push({ x: b.x + (b.facing > 0 ? 24 : -6), y: b.y + 14, w: 6, h: 6, vx: b.facing * 2.6, life: 150 });
       }

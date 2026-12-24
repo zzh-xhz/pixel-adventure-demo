@@ -12,9 +12,11 @@
   const AbyssBuffs = global.AbyssBuffs;
   const Meta = global.Meta;
   const Telemetry = global.Telemetry;
+  const Difficulty = global.Difficulty;
+  const Accessibility = global.Accessibility;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v12';
+  const BUILD = 'v13';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -129,6 +131,7 @@
     stage.style.width = Math.floor(E.WIDTH * scale) + 'px';
     stage.style.height = Math.floor(E.HEIGHT * scale) + 'px';
     stage.style.setProperty('--btn-opacity', Game.save.settings.opacity);
+    if (Accessibility) Accessibility.applyCss(Game.save, stage);
     // 按键尺寸按舞台缩放，避免在手机上过大遮挡画面
     const bs = Game.save.settings.btnScale || 1;
     const px = (n) => Math.max(18, Math.round(n * scale * bs)) + 'px';
@@ -136,7 +139,9 @@
     stage.style.setProperty('--btn-jump', px(32));
     stage.style.setProperty('--btn-small', px(23));
     stage.style.setProperty('--btn-gap', px(7));
-    stage.style.setProperty('--btn-font', px(10));
+    // 触屏按键标签同样跟随字号缩放
+    const fscale = Accessibility ? Accessibility.get(Game.save).fontScale : 1;
+    stage.style.setProperty('--btn-font', px(10 * fscale));
     stage.style.setProperty('--btn-pad', px(9));
   }
 
@@ -234,7 +239,10 @@
     const items = [
       { key: 'sfx', label: '音效', on: s.sfx },
       { key: 'bgm', label: '背景音乐', on: s.bgm },
-      { key: 'haptic', label: '震动反馈', on: s.haptic }
+      { key: 'haptic', label: '震动反馈', on: s.haptic },
+      { key: 'reduceFlash', label: '降低闪光', on: s.reduceFlash },
+      { key: 'colorBlind', label: '色盲高对比', on: s.colorBlind },
+      { key: 'lowFx', label: '特效降级', on: s.lowFx }
     ];
     items.forEach((it) => {
       const row = document.createElement('div');
@@ -298,6 +306,25 @@
     sizeRow.appendChild(sizeLabel);
     sizeRow.appendChild(sizeBtn);
     list.appendChild(sizeRow);
+
+    const fontRow = document.createElement('div');
+    fontRow.className = 'setting-row';
+    const fontLabel = document.createElement('span');
+    fontLabel.textContent = '字号缩放';
+    const fontBtn = document.createElement('button');
+    const fontMap = { 0.9: '小', 1: '标准', 1.15: '大', 1.3: '特大' };
+    fontBtn.textContent = fontMap[s.fontScale] || '标准';
+    fontBtn.addEventListener('click', () => {
+      const scales = Accessibility ? Accessibility.SCALES : [0.9, 1, 1.15, 1.3];
+      const i = scales.indexOf(s.fontScale);
+      s.fontScale = scales[(i + 1) % scales.length];
+      persist();
+      resize();
+      renderSettings();
+    });
+    fontRow.appendChild(fontLabel);
+    fontRow.appendChild(fontBtn);
+    list.appendChild(fontRow);
     renderLocalData();
   }
 
@@ -329,6 +356,14 @@
     Telemetry.track('levelStart', { mode: modeOf(world), col: g.col, row: g.row });
     Game.meta.lastStatus = '';
     Game.meta.lastCombo = 0;
+  }
+  // 连败放宽只更新世界快照里的系数，不弹提示、不写存档、不进埋点
+  function syncDifficulty() {
+    const w = Game.world;
+    if (!w || !Difficulty || !Difficulty.enabled()) return;
+    const s = Difficulty.snapshot();
+    w.coyoteFrames = s.coyoteFrames;
+    w.periodScale = s.periodScale;
   }
   function trackRetry(world) {
     if (!Telemetry || !Telemetry.enabled()) return;
@@ -572,6 +607,7 @@
     Game.daily.adapter = adapter;
     Game.daily.built = built;
     Game.daily.result = null;
+    if (Difficulty) Difficulty.setLevel(null);
     Game.world = new Entities.World(built.def, adapter, null);
     trackStart(Game.world);
     Game.state = 'playing';
@@ -731,6 +767,7 @@
     const seed = snap ? snap.seed : ((Date.now() ^ Math.imul(info.runs + 1, 2654435761)) >>> 0);
     const built = Abyss.build(seed, Game.abyss.rooms);
     const adapter = makeAbyssAdapter();
+    if (Difficulty) Difficulty.setLevel(null);
     let world = null, run = null;
     if (snap) {
       const r = Abyss.restore(snap, Game.abyss.rooms, adapter, built);
@@ -860,6 +897,7 @@
     Game.save.currentLevel = idx;
     Game.save.checkpoint = checkpoint || null;
     persist();
+    if (Difficulty) Difficulty.setLevel(idx);
     Game.world = new Entities.World(Levels[idx], Game, checkpoint);
     trackStart(Game.world);
     Game.state = 'playing';
@@ -910,6 +948,7 @@
 
   function onPlayerDead() {
     Game.attemptDeaths++;
+    if (Difficulty) { Difficulty.onFail(); syncDifficulty(); }
     Game.save.lives = Math.max(0, Game.save.lives - 1);
     persist();
     if (Game.save.lives <= 0) {
@@ -935,6 +974,7 @@
     // 防御式分流：正常路径下 World 拿到的是模式专用 adapter，不会走到这里
     if (Game.abyss.active) { abyssClear(world); return; }
     if (Game.daily.active) { dailyClear(world); return; }
+    if (Difficulty) { Difficulty.onClear(); syncDifficulty(); }
     Audio.stopBgm();
     Audio.play('clear');
     const idx = Game.levelIndex;
@@ -1171,6 +1211,7 @@
     });
     try {
       E.Input.bind();
+      if (Difficulty) Difficulty.initFromSave(Game.save);
       wireUI();
       renderMenu();
       showScreen('screen-menu');
