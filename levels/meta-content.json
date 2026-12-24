@@ -38,6 +38,8 @@
     "difficultyMin": 1,
     "difficultyMax": 5,
     "mechanics": ["phase", "throw", "moving", "combat"],
-    "lengths": ["short", "mid"]
+    "lengths": ["short", "mid"],
+    "enemyBudgetByDifficulty": { "1": 0, "2": 1, "3": 2, "4": 3, "5": 4 },
+    "enemyObstaclePaddingPx": 16
   }
 }

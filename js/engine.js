@@ -135,9 +135,9 @@
 
   const Input = {
     state: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
-    prev: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
-    touchCounts: { left: 0, right: 0, jump: 0, run: 0, fire: 0, phase: 0 },
-    keyboard: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
+    prev: { left: false, right: false, jump: false, fire: false, phase: false },
+    touchCounts: { left: 0, right: 0, jump: 0, fire: 0, phase: 0 },
+    keyboard: { left: false, right: false, jump: false, fire: false, phase: false },
     pointerMap: new Map(),
     bound: false,
 
@@ -147,22 +147,21 @@
       this.prev.left = this.state.left;
       this.prev.right = this.state.right;
       this.prev.jump = this.state.jump;
-      this.prev.run = this.state.run;
       this.prev.fire = this.state.fire;
       this.prev.phase = this.state.phase;
     },
     releaseAll() {
-      this.touchCounts = { left: 0, right: 0, jump: 0, run: 0, fire: 0, phase: 0 };
-      this.keyboard = { left: false, right: false, jump: false, run: false, fire: false, phase: false };
+      this.touchCounts = { left: 0, right: 0, jump: 0, fire: 0, phase: 0 };
+      this.keyboard = { left: false, right: false, jump: false, fire: false, phase: false };
       this.pointerMap.clear();
       this.sync();
-      this.prev = { left: false, right: false, jump: false, run: false, fire: false, phase: false };
+      this.prev = { left: false, right: false, jump: false, fire: false, phase: false };
       if (global.document) {
         document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
       }
     },
     sync() {
-      for (const k of ['left', 'right', 'jump', 'run', 'fire', 'phase']) {
+      for (const k of ['left', 'right', 'jump', 'fire', 'phase']) {
         this.state[k] = this.keyboard[k] || this.touchCounts[k] > 0;
       }
     },
@@ -172,7 +171,6 @@
       const KEYMAP = {
         ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
         Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', KeyK: 'jump',
-        ShiftLeft: 'run', ShiftRight: 'run', KeyX: 'run', KeyJ: 'run',
         KeyF: 'fire', KeyQ: 'fire',
         KeyC: 'phase', KeyV: 'phase'
       };

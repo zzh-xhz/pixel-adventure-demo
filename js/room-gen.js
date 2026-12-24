@@ -92,8 +92,24 @@
   function key(c, r, realm) { return c + ',' + r + ',' + realm; }
 
   // ===== 拼接后一次性 BFS：可站立格 (col,row,realm) 为节点，跳跃包络约束连边 =====
-  function reachable(def, env) {
+  // 生成器预留：敌人数量按 difficulty 预算，BFS 将巡逻敌人视作动态障碍做保守判定。
+  // 本条只落字段与接口，实际房间模块尚未产出巡逻敌人，conservativeEnemyBoxes 返回空集。
+  function enemyBudget(difficulty, pool) {
+    const map = pool && pool.enemyBudgetByDifficulty;
+    const d = Math.max(1, Math.min(5, Number(difficulty) || 1));
+    return map && map[d] != null ? Number(map[d]) : Math.max(0, d - 1);
+  }
+  function conservativeEnemyBoxes(def, opts) {
+    const pad = opts && opts.paddingPx != null ? Number(opts.paddingPx) : 16;
+    const list = Array.isArray(def && def.patrolEnemies) ? def.patrolEnemies : [];
+    return list.map((e) => ({
+      x: e.x - pad, y: e.y - pad, w: e.w + pad * 2, h: e.h + pad * 2, layer: e.layer || 'both'
+    }));
+  }
+
+  function reachable(def, env, opts) {
     env = env || jumpEnvelope();
+    const enemyBoxes = F.ENEMY_HARD_SPEC !== false ? conservativeEnemyBoxes(def, opts) : [];
     const cols = def.cols, rows = def.rows;
     const buckets = { A: new Map(), B: new Map() };
     let nodeCount = 0;
@@ -111,9 +127,14 @@
     }
     const spawn = def.spawn || { col: 2, row: 14 };
     const start = key(spawn.col, spawn.row, 'A');
+    // 巡逻敌人按保守盒（含安全外扩）视为动态障碍：同界格一律不可落脚
+    const blockedByEnemy = (c, r, realm) => enemyBoxes.some((b) =>
+      (b.layer === 'both' || b.layer === realm) &&
+      c >= Math.floor(b.x / TILE) && c <= Math.floor((b.x + b.w) / TILE) &&
+      r >= Math.floor(b.y / TILE) && r <= Math.floor((b.y + b.h) / TILE));
     const isNode = (c, r, realm) => {
       const list = buckets[realm].get(c);
-      return !!list && list.indexOf(r) >= 0;
+      return !!list && list.indexOf(r) >= 0 && !blockedByEnemy(c, r, realm);
     };
     if (!isNode(spawn.col, spawn.row, 'A')) {
       return { ok: false, reason: '出生点不可站立', visited: 0, nodes: nodeCount, envelope: env };
@@ -176,7 +197,7 @@
 
   global.RoomGen = {
     MECHANICS, LENGTHS, MAX_TRIES, enabled, validateTags, validateLib,
-    jumpEnvelope, reachable, verify, attemptSeed,
+    jumpEnvelope, reachable, verify, attemptSeed, enemyBudget, conservativeEnemyBoxes,
     tileAt, activeAt, solidAt, hazardAt
   };
 })(typeof window !== 'undefined' ? window : globalThis);

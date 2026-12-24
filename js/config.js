@@ -16,7 +16,8 @@
     TELEMETRY: true,         // 本地埋点（不上传、不联网）与死亡热区
     ADAPTIVE_DIFFICULTY: true, // 主关连败暗中放宽（无任何玩家侧提示）
     ACCESSIBILITY: true,     // 降低闪光 / 色盲高对比 / 震动 / 字号缩放
-    FX_DEGRADE_TOGGLE: true  // 特效降级手动开关（与自动 fps 降级并存）
+    FX_DEGRADE_TOGGLE: true, // 特效降级手动开关（与自动 fps 降级并存）
+    ENEMY_HARD_SPEC: true    // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -30,6 +31,14 @@
     ORB_COOLDOWN: 26,
     FIRE_COOLDOWN: 12,
     FRAME_MS: 1000 / 60,
+
+    // 敌人与碰撞硬规格（单位 px/s，固定步长 1/60s 下 ÷60 落帧；remove「跑」档）
+    moveSpeed: 260,              // 唯一水平速度上限，无跑/走双档，不设加速替代输入
+    patrolSpeed: 60,             // 巡逻敌人往复速度
+    stompTolerancePx: 6,         // 顶部踩踏接触点容差
+    stompBounceSpeed: 320,       // 踩踏后小幅弹起速度
+    enemyTurnOnLedge: true,      // 巡逻走到平台边缘默认折返，不掉坑
+    phaseGhostMs: 60,            // 切界后短暂不做致死判定的配置预留（本条不实现切界行为）
 
     // 双界切换
     phaseBufferMs: 80,          // 预输入缓冲时长
@@ -74,7 +83,7 @@
     respawnInvulnFrames: 90,     // 检查点复活无敌帧
 
     // 每日挑战（单日可重复循环模式）
-    dailyRoomCount: 3,           // 每天组合的房间段数
+    dailyRoomCount: 4,           // 每天组合的房间段数（moveSpeed 260 下 4×150 列落在 30–60s）
     dailyTimeLimitSec: 90,       // 单局倒计时上限（秒）
     dailyParTimeSec: 50,         // 速通星尘奖励线（秒）
     dailyMinTargetSec: 30,       // 目标单局时长下限
@@ -120,7 +129,7 @@
 
     // 局外成长与房间生成器（BFS 用与 Player.update 一致的真实跳跃参数）
     bfsJumpTakeoffV: -7.15,      // 与 Player.update 起跳初速一致
-    bfsRunSpeed: 3.45,           // 与 Player.update 满跑最大水平速度一致
+    bfsRunSpeed: 260 / 60,       // 与 Player.update 单一速度上限 moveSpeed 一致
     bfsJumpHoldGravityScale: 0.62,
     bfsDoubleJumpV: -6.15,       // 与 TUNING.DOUBLE_JUMP_V 一致
     bfsMaxFall: 7.2,
@@ -153,7 +162,8 @@
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
   const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
-    'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE'];
+    'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
+    'ENEMY_HARD_SPEC'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;

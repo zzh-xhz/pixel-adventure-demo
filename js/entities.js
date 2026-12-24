@@ -10,9 +10,23 @@
   const P = (v, d) => (v == null ? d : v);
 
   const CHARACTERS = {
-    lulu:   { id: 'lulu',   name: '噜噜', desc: '均衡型 · 经典冒险', accel: 1.00, maxWalk: 1.00, maxRun: 1.00, jump: 1.00, djump: 1.00, breakSmall: false },
-    lumei:  { id: 'lumei',  name: '噜妹', desc: '敏捷型 · 跳得更高', accel: 1.10, maxWalk: 1.08, maxRun: 1.06, jump: 1.07, djump: 1.12, breakSmall: false },
-    niuniu: { id: 'niuniu', name: '牛牛', desc: '力量型 · 能顶碎砖', accel: 0.92, maxWalk: 0.96, maxRun: 0.96, jump: 0.97, djump: 0.96, breakSmall: true }
+    lulu:   { id: 'lulu',   name: '噜噜', desc: '均衡型 · 经典冒险', accel: 1.00, jump: 1.00, djump: 1.00, breakSmall: false },
+    lumei:  { id: 'lumei',  name: '噜妹', desc: '敏捷型 · 跳得更高', accel: 1.10, jump: 1.07, djump: 1.12, breakSmall: false },
+    niuniu: { id: 'niuniu', name: '牛牛', desc: '力量型 · 能顶碎砖', accel: 0.92, jump: 0.97, djump: 0.96, breakSmall: true }
+  };
+
+  // 修订补丁硬规格：px/s 在 1/60s 固定步长下 ÷60 落帧；ENEMY_HARD_SPEC 关闭时回退 v6 手感
+  const MOVE_SPEED = P(TU.moveSpeed, 260) / 60;
+  const PATROL_SPEED = P(TU.patrolSpeed, 60) / 60;
+  const STOMP_TOLERANCE = P(TU.stompTolerancePx, 6);
+  const STOMP_BOUNCE = P(TU.stompBounceSpeed, 320) / 60;
+  const TURN_ON_LEDGE = TU.enemyTurnOnLedge !== false;
+  const hardSpec = () => F.ENEMY_HARD_SPEC !== false;
+  // 仅 ?v6=1 对照时使用的旧三角色速度系数，硬规格开启后一律单一 moveSpeed
+  const V6_SPEED = {
+    lulu:   { walk: 1.00, run: 1.00 },
+    lumei:  { walk: 1.08, run: 1.06 },
+    niuniu: { walk: 0.96, run: 0.96 }
   };
 
   const GRAVITY = P(TU.GRAVITY, 0.42);
@@ -150,8 +164,11 @@
 
       this.inWater = world.isPlayerInWater(this);
       const waterFactor = this.inWater ? 0.72 : 1;
-      const running = input.down('run');
-      const maxSpeed = (running ? 3.45 : 2.15) * c.maxRun * (running ? 1 : c.maxWalk) * waterFactor * (this.speedScale || 1);
+      const running = !hardSpec() && input.down('run');
+      // 单一速度上限：无跑/走双档，也无按住方向加速的替代输入
+      const maxSpeed = hardSpec()
+        ? MOVE_SPEED * waterFactor * (this.speedScale || 1)
+        : (running ? 3.45 * V6_SPEED[c.id].run : 2.15 * V6_SPEED[c.id].walk) * waterFactor * (this.speedScale || 1);
       const accel = (running ? 0.55 : 0.42) * c.accel * waterFactor;
       const dir = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
 
@@ -176,8 +193,9 @@
       // 传送带推力
       if (this.onGround && !this.inWater) {
         const belt = world.map.get(Math.floor((this.x + this.w / 2) / T), Math.floor((this.y + this.h + 1) / T));
-        if (belt === '>') this.vx = Math.min(3.6, this.vx + 0.28);
-        else if (belt === '<') this.vx = Math.max(-3.6, this.vx - 0.28);
+        const beltCap = hardSpec() ? MOVE_SPEED : 3.6;
+        if (belt === '>') this.vx = Math.min(beltCap, this.vx + 0.28);
+        else if (belt === '<') this.vx = Math.max(-beltCap, this.vx - 0.28);
       }
 
       // 投掷：火力形态扔火球（可破防），其余形态扔能量弹（弱但通用）
@@ -385,16 +403,16 @@
       this.cameraX = E.clamp(this.player.x - E.WIDTH * 0.35, 0, Math.max(0, this.cols * T - E.WIDTH));
     }
 
-    makeEnemy(type, c, r) {
+    makeEnemy(type, c, r, layer) {
       const e = {
-        type, x: c * T + 2, y: (r + 1) * T - 14,
+        type, layer: layer || 'both', x: c * T + 2, y: (r + 1) * T - 14,
         w: type === 'snapper' || type === 'cannon' ? 14 : 12,
         h: type === 'snapper' || type === 'cannon' ? 16 : 14,
-        vx: type === 'turtle' ? -0.75 : -0.62, vy: 0,
+        vx: hardSpec() ? -PATROL_SPEED : (type === 'turtle' ? -0.75 : -0.62), vy: 0,
         facing: -1, state: 'walk', timer: 0, phase: c * 0.7,
         baseY: (r + 1) * T - 16, homeX: c * T + 2, dead: false, onGround: false
       };
-      if (type === 'ghost') { e.vx = -0.55; e.vy = 0; e.phase = c * 0.5; }
+      if (type === 'ghost') { e.vx = hardSpec() ? -PATROL_SPEED : -0.55; e.vy = 0; e.phase = c * 0.5; }
       if (type === 'cannon') { e.vx = 0; e.timer = 90; }
       return e;
     }
@@ -879,6 +897,12 @@
 
     updateEnemies() {
       const p = this.player;
+      const hard = hardSpec();
+      const contacts = []; // 硬规格：先收集全部接触，再按「先踩踏后致死、同帧单次」结算
+      const hit = (e, canStomp) => {
+        if (hard) { if (E.aabb(p, e)) contacts.push({ e, canStomp }); }
+        else this.touchEnemy(e, canStomp);
+      };
       for (const e of this.enemies) {
         if (e.dead) continue;
         if (e.state === 'squashed') { e.timer--; continue; }
@@ -888,7 +912,7 @@
           const near = Math.abs((e.x + 7) - (p.x + 6)) < 150;
           const emerge = near ? Math.max(0, Math.sin(e.phase)) : 0;
           e.y = e.baseY - emerge * 17;
-          if (emerge > 0.15 && E.aabb(p, e)) this.touchEnemy(e, false);
+          if (emerge > 0.15) hit(e, false);
           continue;
         }
         if (e.type === 'cannon') {
@@ -898,7 +922,7 @@
             const dir = p.x > e.x ? 1 : -1;
             this.bullets.push({ x: e.x + (dir > 0 ? 14 : -6), y: e.y + 5, w: 6, h: 6, vx: dir * 2.4, life: 160 });
           }
-          if (E.aabb(p, e)) this.touchEnemy(e, false);
+          hit(e, false);
           continue;
         }
         if (e.type === 'ghost') {
@@ -906,14 +930,19 @@
           e.x += e.vx;
           e.y = e.baseY + Math.sin(e.phase) * 18;
           if (e.x < e.homeX - 70 || e.x > e.homeX + 70) e.vx = -e.vx;
-          if (E.aabb(p, e)) this.touchEnemy(e, true);
+          hit(e, true);
           continue;
         }
 
         if (e.state === 'sliding') {
           e.vy += GRAVITY;
+          const vx0 = e.vx;
           E.moveAndCollide(e, this.map, {
-            onWall: () => { e.vx = -e.vx; this.game.audio.play('bump'); }
+            onWall: () => {
+              // moveAndCollide 回调前已把 vx 置 0，硬规格下用碰墙前速度折返
+              e.vx = hard ? -vx0 : -e.vx;
+              this.game.audio.play('bump');
+            }
           });
           for (const other of this.enemies) {
             if (other !== e && !other.dead && other.state !== 'squashed' && E.aabb(e, other)) this.killEnemy(other, 200);
@@ -921,23 +950,70 @@
           if (this.boss && !this.boss.dead && E.aabb(e, this.boss)) this.damageBoss();
         } else {
           e.vy = Math.min(MAX_FALL, e.vy + GRAVITY);
+          const vx0 = e.vx;
           E.moveAndCollide(e, this.map, {
-            onWall: () => { e.vx = -e.vx; e.facing = e.vx > 0 ? 1 : -1; }
+            onWall: () => {
+              e.vx = hard ? (vx0 > 0 ? -PATROL_SPEED : PATROL_SPEED) : -e.vx;
+              e.facing = e.vx > 0 ? 1 : -1;
+            }
           });
           if (e.state === 'walk' && e.onGround) {
             const ahead = e.vx > 0 ? Math.floor((e.x + e.w + 2) / T) : Math.floor((e.x - 2) / T);
             const below = Math.floor((e.y + e.h + 2) / T);
-            if (!this.map.isSolid(ahead, below)) { e.vx = -e.vx; e.facing = e.vx > 0 ? 1 : -1; }
+            if (!this.map.isSolid(ahead, below) && (!hard || TURN_ON_LEDGE)) {
+              e.vx = -e.vx; e.facing = e.vx > 0 ? 1 : -1;
+            }
           }
         }
 
-        if (E.aabb(p, e)) this.touchEnemy(e, true);
+        hit(e, true);
+      }
+      if (hard && contacts.length && this.status === 'playing' && !p.dead) {
+        const stomp = contacts.find(({ e, canStomp }) => this.canStompEnemy(e, canStomp));
+        const pick = stomp || contacts[0];
+        this.touchEnemy(pick.e, pick.canStomp);
       }
       this.enemies = this.enemies.filter((e) => !e.dead && !(e.state === 'squashed' && e.timer <= 0));
     }
 
+    // 踩踏判定：向下速度 > 0 且脚底落在敌人上沿 stompTolerancePx 以内
+    canStompEnemy(e, canStomp) {
+      const p = this.player;
+      return !!(canStomp && e.type !== 'spiky' && p.vy > 0 &&
+        (p.y + p.h - e.y) <= STOMP_TOLERANCE);
+    }
+
     touchEnemy(e, canStomp) {
       const p = this.player;
+      if (hardSpec()) {
+        if (this.status !== 'playing' || p.dead) return;
+        if (this.canStompEnemy(e, canStomp)) {
+          p.combo++;
+          if (p.combo > this.maxCombo) this.maxCombo = p.combo;
+          const pts = 100 * Math.min(8, Math.pow(2, p.combo - 1));
+          p.vy = -STOMP_BOUNCE;
+          this.addScore(pts, e.x + 6, e.y - 4);
+          if (p.combo >= 2) this.addPopup(e.x + 6, e.y - 14, '连踩 x' + p.combo + '!', '#ff6b2c', true);
+          this.addParticles(e.x + 6, e.y + 6, '#ffffff', 7, 1.8);
+          this.addShake(4, 2.2);
+          this.game.audio.haptic(this.game.save.settings.haptic, 14);
+          this.game.audio.play('stomp', 1 + Math.min(0.7, (p.combo - 1) * 0.12));
+          if (e.type === 'walker' || e.type === 'spiky' || e.type === 'ghost') { e.state = 'squashed'; e.timer = 24; }
+          else { e.state = 'shell'; e.vx = 0; e.h = 14; }
+          return;
+        }
+        // 非顶部下落接触即死：无敌闪烁、大体型、星力均不豁免；像素化消散后回检查点
+        const pulse = ['#e8443c', '#d83c4c', '#ffd84d', '#ffffff'];
+        for (let i = 0; i < 4; i++) {
+          this.addParticles(p.x + p.w / 2, p.y + p.h / 2 + i * 3, pulse[i], 6, 2.6);
+        }
+        p.invuln = 0;
+        p.starTimer = 0;
+        p.big = false;
+        p.fire = false;
+        this.killPlayer();
+        return;
+      }
       if (p.starTimer > 0) { this.killEnemy(e, 200); return; }
       if (e.state === 'sliding') {
         if (Math.abs(e.vx) > 0.1 && e.x + e.w - p.x < 6) return; // 刚踢出的瞬间不反伤
