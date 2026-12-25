@@ -173,3 +173,13 @@
 - 新增输入键 `ult` 必须同步 `Input.state/prev/touchCounts/keyboard/sync/endFrame/releaseAll/KEYMAP`（KeyR/KeyE）与触屏按钮 `#btn-ult[data-key="ult"]`；漏一处就会出现「按了没反应」或 `releaseAll` 后状态残留。
 - 测试驱动按键时必须先 `tick(1)` 预热固定步长累加器：首帧 `last=0` 导致 `acc=0` 不执行 step，直接按住键只 tick 1 帧会「看起来按键无效」。
 - 回归入口新增 `tests/perf.js`（16 项）与 `tests/pack-c.js`（41 项）；脚本总数 22 个，`tests/smoke.js` 的脚本数量断言需同步。
+
+## 怪物图鉴与战斗规则反馈（v22）
+- **敌人克制关系只有一份真相**：`js/bestiary.js` 集中维护 7 种敌人（walker/turtle/spiky/ghost/snapper/cannon/boss）的 `canStomp / role / how / reward / tag`，图鉴界面、首次遭遇提示、死亡复盘、卡关建议全部读同一份数据，避免提示与真实判定不一致。改判定时必须同步改这里。
+- 真实规则（写测试时对照）：`canStomp` 只有 walker/turtle/ghost 为真；snapper/cannon 在 `hit(e,false)` 里不可踩；spiky 在 `canStompEnemy` 被排除；能量弹（orb）只伤 walker/ghost，其余 `weakOnly` 免疫；火球伤全部普通怪与 BOSS；龟壳滑行撞死沿途任意怪；BOSS 破绽需切界后命中 3 次（火球/星力/龟壳/踩头）。
+- **免疫必须给反馈**：能量弹命中硬壳/免疫怪原先 `continue` 无声穿过，玩家以为「没打中」。v22 改为反弹（`f.vx = -f.vx`、`f.deflectCd` 防同帧重复碰撞、`f.bounces > orbDeflectMax` 消散）并弹「免疫 · 弹开」。任何「规则性失败」都要有可见反馈。
+- 火球可击落守门炮子弹（`this.bullets` 与 `fire` 弹 AABB 判定，双方消散 + 「挡下!」）；火球击杀与龟壳撞杀调用 `addChain('fire')/('shell')` 接入完美连段，连段触发点不再只有踩踏/切界/星币。
+- 首次遭遇提示复用 `Hints.show`（自带 cooldown 与 `shown` 去重），扫描**镜头视野内**的 `world.enemies`（`e.x` 在 `cameraX-16 .. cameraX+WIDTH+16`）；注意关卡自带怪可能开局就在视野内，测试要先清空 `world.enemies` 再放目标怪。
+- 图鉴界面 `screen-bestiary` 支持主菜单与暂停两个入口：`openBestiary()` 用 `Game.bestiaryReturn` 记住来源，`closeBestiary()` 回暂停或主菜单；`Escape` 也能关闭。新增 screen 时记得同步 `tests/ui-flow.js` 的 `SCREENS` 列表（否则「只显示一个屏」断言会漏判）。
+- 首次击败某类怪的「图鉴收录」只存 `world.seenKills` 内存对象，**不写存档**（避免为收集度改存档结构）；`world` 每次重开自动重置。
+- 回归入口新增 `tests/bestiary.js`（37 项）；脚本总数 23 个，`tests/smoke.js` 的脚本数量与模块列表需同步。

@@ -984,11 +984,25 @@
       this.addParticles(e.x + 6, e.y + 6, '#ffffff', 6, 2);
       if (global.Ult) global.Ult.chargeStomp(this);
       this.game.audio.play('stomp');
+      // 首次击败某类怪：图鉴收录提示（仅内存，不写存档）
+      const BF = global.Config && global.Config.FEATURES;
+      if (global.Bestiary && (!BF || BF.BESTIARY !== false) && e.type) {
+        if (!this.seenKills) this.seenKills = {};
+        if (!this.seenKills[e.type]) {
+          this.seenKills[e.type] = true;
+          const info = global.Bestiary.get(e.type);
+          if (info) this.addPopup(e.x + 6, e.y - 14, '图鉴收录 · ' + info.name, '#9ad8ff', true);
+        }
+      }
     }
 
     updateProjectiles() {
+      const CF = global.Config && global.Config.FEATURES;
+      const tweaks = !CF || CF.COMBAT_TWEAKS !== false;
+      const TU = (global.Config && global.Config.TUNING) || {};
       for (const f of this.projectiles) {
         const prevCy = Math.floor((f.y + f.h / 2) / T);
+        if (f.deflectCd > 0) f.deflectCd--;
         f.x += f.vx;
         f.vy += f.gravity;
         f.y += f.vy;
@@ -1012,14 +1026,45 @@
           }
         }
         if (f.x < this.cameraX - 20 || f.x > this.cameraX + E.WIDTH + 20) f.life = 0;
+        // 火球可以打掉守门炮的子弹：让火力形态多一种用途
+        if (tweaks && f.life > 0 && f.kind === 'fire' && this.bullets.length) {
+          for (const b of this.bullets) {
+            if (b.life <= 0 || !E.aabb(f, b)) continue;
+            b.life = 0;
+            f.life = 0;
+            this.addPopup(b.x, b.y - 8, '挡下!', '#ffd84d');
+            this.addParticles(b.x + 3, b.y + 3, '#ffd84d', 6, 2);
+            this.game.audio.play('pop');
+            break;
+          }
+          if (f.life <= 0) continue;
+        }
         for (const e of this.enemies) {
           if (e.dead || e.state === 'squashed') continue;
           const weakOnly = f.kind === 'orb' && e.type !== 'walker' && e.type !== 'ghost';
-          if (weakOnly) continue;
+          if (weakOnly) {
+            // 硬壳/免疫怪：能量弹被弹开，而不是无声穿过（让规则可见）
+            if (tweaks && (f.deflectCd || 0) <= 0 && E.aabb(f, e)) {
+              f.vx = -f.vx;
+              f.x += f.vx * 3;
+              f.bounces = (f.bounces || 0) + 1;
+              f.deflectCd = TU.orbDeflectCooldown || 6;
+              if (f.bounces > (TU.orbDeflectMax || 3)) f.life = 0;
+              this.addPopup(e.x + 6, e.y - 6, '免疫 · 弹开', '#9ad8ff');
+              this.addParticles(e.x + 6, e.y + 6, '#9ad8ff', 4, 1.6);
+              this.game.audio.play('bump');
+            }
+            continue;
+          }
           if (E.aabb(f, e)) {
             this.killEnemy(e, f.kind === 'fire' ? 400 : 200);
             this.addPopup(e.x + 6, e.y - 6, f.kind === 'fire' ? '击退!' : '命中!', '#ffd84d');
             this.addShake(3, 1.8);
+            if (f.kind === 'fire') {
+              this.addParticles(e.x + 6, e.y + 6, '#ff9a3c', 10, 2.6);
+              this.addShake(4, 2.2);
+              this.addChain('fire');
+            }
             this.game.audio.play('pop');
             f.life = 0;
             break;
@@ -1095,7 +1140,10 @@
             }
           });
           for (const other of this.enemies) {
-            if (other !== e && !other.dead && other.state !== 'squashed' && E.aabb(e, other)) this.killEnemy(other, 200);
+            if (other !== e && !other.dead && other.state !== 'squashed' && E.aabb(e, other)) {
+              this.killEnemy(other, 200);
+              this.addChain('shell');
+            }
           }
           if (this.boss && !this.boss.dead && E.aabb(e, this.boss)) this.damageBoss();
         } else {

@@ -15,9 +15,10 @@
   const Difficulty = global.Difficulty;
   const Accessibility = global.Accessibility;
   const Hints = global.Hints;
+  const Bestiary = global.Bestiary;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v21';
+  const BUILD = 'v22';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -196,6 +197,53 @@
     if (so && typeof so.lock === 'function') {
       try { Promise.resolve(so.lock('landscape')).catch(() => {}); } catch (e) {}
     }
+  }
+
+  // 怪物图鉴：卡片式列出「作用 / 怎么处理 / 奖励」，与首次遭遇提示共用 Bestiary 数据
+  function renderBestiary() {
+    const list = $('bestiary-list');
+    if (!list || !Bestiary) return;
+    list.innerHTML = '';
+    for (const e of Bestiary.all()) {
+      const card = document.createElement('div');
+      card.className = 'bestiary-card' + (e.canStomp ? '' : ' danger');
+      const head = document.createElement('div');
+      head.className = 'bestiary-head';
+      const name = document.createElement('span');
+      name.className = 'bestiary-name';
+      name.textContent = e.name;
+      const tag = document.createElement('span');
+      tag.className = 'bestiary-tag';
+      tag.textContent = e.tag;
+      head.appendChild(name);
+      head.appendChild(tag);
+      const role = document.createElement('p');
+      role.className = 'bestiary-role';
+      role.textContent = '作用：' + e.role;
+      const how = document.createElement('p');
+      how.className = 'bestiary-how';
+      how.textContent = '处理：' + e.how;
+      const reward = document.createElement('p');
+      reward.className = 'bestiary-reward';
+      reward.textContent = '奖励：' + e.reward;
+      card.appendChild(head); card.appendChild(role); card.appendChild(how); card.appendChild(reward);
+      list.appendChild(card);
+    }
+  }
+
+  function openBestiary() {
+    if (!Bestiary) return;
+    Game.bestiaryReturn = Game.state === 'paused' ? 'paused' : 'menu';
+    Game.state = 'bestiary';
+    renderBestiary();
+    showScreen('screen-bestiary');
+  }
+
+  function closeBestiary() {
+    const back = Game.bestiaryReturn === 'paused' ? 'paused' : 'menu';
+    Game.state = back;
+    showScreen(back === 'paused' ? 'screen-pause' : 'screen-menu');
+    if (back === 'menu') renderMenu();
   }
 
   function renderMenu() {
@@ -1193,6 +1241,9 @@
     onClick('btn-localdata-view', renderLocalData);
     onClick('btn-localdata-clear', clearLocalData);
     onClick('btn-settings', () => { Game.prevState = 'menu'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
+    onClick('btn-bestiary', openBestiary);
+    onClick('btn-pause-bestiary', openBestiary);
+    onClick('btn-bestiary-back', closeBestiary);
     onClick('btn-pause-settings', () => { Game.prevState = 'paused'; Game.state = 'settings'; renderSettings(); showScreen('screen-settings'); });
     onClick('btn-settings-back', () => {
       Game.state = Game.prevState;
@@ -1248,6 +1299,7 @@
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (Game.state === 'playing') pauseGame();
         else if (Game.state === 'paused') resumeGame();
+        else if (Game.state === 'bestiary') closeBestiary();
       }
     });
     document.addEventListener('visibilitychange', () => {

@@ -24,7 +24,9 @@
     COMBO_BREAK_HINT: true,  // 连踩断档时提示本次与个人最佳差距
     PERFECT_CHAIN: true,     // 完美连段：窗口内连续踩敌/切界/拾星币累积连段，断档结算加成
     ULTIMATE: true,          // 角色大招能量槽：击杀/收集/切界充能，满槽按「大」释放
-    ABYSS_GREED: true        // 深渊贪婪之门：跳过增益换限时高危 + 星尘翻倍
+    ABYSS_GREED: true,       // 深渊贪婪之门：跳过增益换限时高危 + 星尘翻倍
+    BESTIARY: true,          // 怪物图鉴：图鉴界面 + 首次遭遇提示 + 死亡复盘解法 + 首次击败收录
+    COMBAT_TWEAKS: true      // 战斗规则反馈：能量弹被硬壳弹开、火球可击落炮弹、火球/龟壳击杀计入连段
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -211,7 +213,11 @@
     // 深渊贪婪之门（v21）
     abyssGreedTimeLimitSec: 25,    // 选择贪婪之门后的限时（秒）
     abyssGreedStardustMult: 2,     // 该房星尘倍率
-    abyssGreedExtraEnemies: 3      // 追加敌人数
+    abyssGreedExtraEnemies: 3,     // 追加敌人数
+
+    // 战斗规则反馈（v22）
+    orbDeflectMax: 3,              // 能量弹被硬壳弹开的最大次数，超过即消散
+    orbDeflectCooldown: 6          // 弹开后的免重复碰撞帧数
   };
   // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
@@ -219,7 +225,7 @@
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
     'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
     'ENEMY_HARD_SPEC', 'LEVEL_HINTS', 'JUICE', 'LUCKY_BRICK', 'COMBO_BREAK_HINT',
-    'PERFECT_CHAIN', 'ULTIMATE', 'ABYSS_GREED'];
+    'PERFECT_CHAIN', 'ULTIMATE', 'ABYSS_GREED', 'BESTIARY', 'COMBAT_TWEAKS'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;

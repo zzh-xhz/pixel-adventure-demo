@@ -15,7 +15,7 @@ function ok(name, cond, detail) {
 }
 
 const SCREENS = ['screen-menu', 'screen-levels', 'screen-daily', 'screen-abyss', 'screen-growth',
-  'screen-pause', 'screen-clear', 'screen-gameover', 'screen-settings'];
+  'screen-pause', 'screen-clear', 'screen-gameover', 'screen-settings', 'screen-bestiary'];
 
 function visibleScreens(h) {
   return SCREENS.filter((id) => {
@@ -39,7 +39,8 @@ async function main() {
     ['每日挑战', 'btn-daily', 'btn-daily-back', 'daily', 'screen-daily'],
     ['深渊试炼', 'btn-abyss', 'btn-abyss-back', 'abyss', 'screen-abyss'],
     ['局外成长', 'btn-growth', 'btn-growth-back', 'growth', 'screen-growth'],
-    ['设置', 'btn-settings', 'btn-settings-back', 'settings', 'screen-settings']
+    ['设置', 'btn-settings', 'btn-settings-back', 'settings', 'screen-settings'],
+    ['怪物图鉴', 'btn-bestiary', 'btn-bestiary-back', 'bestiary', 'screen-bestiary']
   ];
   for (const [label, enter, back, state, screen] of flows) {
     h.click(enter);

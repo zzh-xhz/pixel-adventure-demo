@@ -32,6 +32,7 @@
   function analyze(world, col) {
     const map = world.map;
     let hazardCols = 0, fire = false, gap = 0, bPlatform = false, enemy = false, phaseSwap = false;
+    let nearEnemy = null, nearDist = 1e9;
     for (let c = col; c < col + SCAN; c++) {
       const t = map.get(c, 16); // 火海/深坑危险格在地面下一行
       if (t === '~' || map.isHazard(c, 15) || map.isHazard(c, 16)) {
@@ -41,6 +42,12 @@
       if (map.layerGrid && map.layerGrid[9] && map.layerGrid[9][c] === 'B') bPlatform = true;
       if (map.phaseTiles && map.phaseTiles[c + ',15']) phaseSwap = true;
       if (world.enemies.some((e) => !e.dead && Math.abs(Math.floor(e.x / TILE) - c) <= 1)) enemy = true;
+    }
+    // 就近找一只怪，按图鉴给出「这一种怎么处理」
+    for (const e of world.enemies) {
+      if (e.dead || e.state === 'squashed') continue;
+      const d = Math.abs(Math.floor(e.x / TILE) - col);
+      if (d <= 4 && d < nearDist) { nearDist = d; nearEnemy = e; }
     }
     if (fire && hazardCols >= 2) return {
       title: '火海 · 切界 + 二段跳',
@@ -54,6 +61,20 @@
       title: '双界平台 · 最高点切界',
       text: '起跳到最高点时按「切」换界，让另一界的平台接住你；落地前可再按「跳」微调'
     };
+    if (global.Bestiary && F.BESTIARY !== false) {
+      const info = nearEnemy ? global.Bestiary.get(nearEnemy.type) : null;
+      if (info) return {
+        title: info.name + ' · ' + (info.canStomp ? '可踩' : '不能踩'),
+        text: info.how
+      };
+      // 没有近处怪物但刚被某类怪打死：复盘那只怪的解法
+      const killer = world.hints && world.hints.lastKiller;
+      const kinfo = killer ? global.Bestiary.get(killer) : null;
+      if (kinfo) return {
+        title: '被' + kinfo.name + '击败 · 怎么处理',
+        text: kinfo.how
+      };
+    }
     if (enemy) return {
       title: '正面撞怪会死 · 踩踏或投掷',
       text: '从上方落下踩踏敌人（连踩弹得更高），或先按「扔」清掉再前进'
@@ -74,6 +95,14 @@
     if (dying && !s.wasDying) {
       s.deaths.push(Math.floor(world.player.x / TILE));
       if (s.deaths.length > 8) s.deaths.shift();
+      // 记录致死怪类型：被什么打死就优先教怎么处理它
+      let killer = null, kd = 1e9;
+      for (const e of world.enemies) {
+        if (e.dead) continue;
+        const d = Math.abs(e.x + e.w / 2 - (world.player.x + world.player.w / 2));
+        if (d < kd) { kd = d; killer = e.type; }
+      }
+      if (killer && kd < 48) s.lastKiller = killer;
     }
     s.wasDying = dying;
     if (world.status !== 'playing') return null;
@@ -89,6 +118,23 @@
           show(world, h.id, h.title, h.text);
           break;
         }
+      }
+    }
+    // 首次遭遇：新怪进入视野时，用图鉴说明「它是什么、怎么处理」，每局每类只弹一次
+    if (global.Bestiary && F.BESTIARY !== false) {
+      const cam = world.cameraX || 0;
+      const viewW = global.Engine ? global.Engine.WIDTH : 480;
+      for (const e of world.enemies) {
+        if (e.dead || e.state === 'squashed') continue;
+        if (e.x < cam - 16 || e.x > cam + viewW + 16) continue;
+        const key = 'enemy:' + e.type;
+        if (s.shown[key]) continue;
+        const info = global.Bestiary.get(e.type);
+        if (info && show(world, key, global.Bestiary.hintTitle(info), global.Bestiary.hintText(info))) break;
+      }
+      if (world.boss && !world.boss.dead && !s.shown['enemy:boss']) {
+        const binfo = global.Bestiary.get('boss');
+        if (binfo) show(world, 'enemy:boss', global.Bestiary.hintTitle(binfo), global.Bestiary.hintText(binfo));
       }
     }
     // 自适应：同一位置反复死亡（来回死跳不过去 / 距离太远）时给组合操作建议

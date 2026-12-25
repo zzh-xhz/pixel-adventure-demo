@@ -272,3 +272,25 @@ h2 { font-size: calc(clamp(16px, 4vw, 26px) * var(--ui-font-scale, 1)); color: #
   max-width: 90%; overflow: hidden; text-overflow: ellipsis;
 }
 #toast.show { opacity: 1; }
+
+/* 怪物图鉴：每只怪一张卡，说清「作用 / 怎么处理 / 奖励」 */
+.bestiary-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; text-align: left; }
+.bestiary-card {
+  padding: 9px 12px; border-radius: 10px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16);
+}
+.bestiary-card.danger { border-color: rgba(255,107,44,.55); background: rgba(255,107,44,.08); }
+.bestiary-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.bestiary-name { font-size: calc(clamp(13px, 3vw, 16px) * var(--ui-font-scale, 1)); font-weight: 800; color: #ffe066; }
+.bestiary-tag {
+  font-size: calc(clamp(9px, 2.1vw, 11px) * var(--ui-font-scale, 1)); font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: rgba(154,216,255,.14); color: #9ad8ff; border: 1px solid rgba(154,216,255,.5);
+}
+.bestiary-card.danger .bestiary-tag { background: rgba(255,107,44,.16); color: #ffb38a; border-color: rgba(255,107,44,.6); }
+.bestiary-role, .bestiary-how, .bestiary-reward {
+  margin: 2px 0; font-size: calc(clamp(10px, 2.3vw, 13px) * var(--ui-font-scale, 1)); line-height: 1.55;
+}
+.bestiary-role { color: #c8d2f4; }
+.bestiary-how { color: #ffffff; font-weight: 600; }
+.bestiary-reward { color: #9ad8ff; }
