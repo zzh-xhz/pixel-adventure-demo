@@ -144,3 +144,13 @@
 - **局外解锁必须落到实际生成链**：`roomUnlocks` 原先只影响每日房间池，深渊仍是纯种子洗牌。`Meta.roomPriority()` 导出已解锁 id 后，`Abyss.pickRooms(lib, seed, prio)` 在同层内稳定提前解锁项；关键边界是「解锁 id 可能属于另一个房间库」（G2/G6 只在每日库），`indexOf < 0` 返回 999 保证无副作用，且 12 房数量、房间集合、关卡哈希、BFS 全部不变，只改顺序。
 - **对照开关不要一键关掉基础设施**：`Config.setCompareV6()` 关闭 13 个手感/表现开关，但必须保留 `LEVEL_JSON`——v9 起关卡数据完全外置，关掉就无关卡可加载。`?v6=1` 实测 `featuresOn=1`、`Levels=12`、零控制台错误，是「可回退至 v6 手感」最省事且不动存档的形态。
 - 收尾验收要同时在**无浏览器 vm 桩**与**真实浏览器**两侧取证：21 个回归脚本全绿之外，静态 HTTP 起服务后点「继续冒险」，确认 37 个请求 0 失败、12 个 `levels/level-*.json` 全 200、0 条 console error、`Game.levelsReady=true / Levels=12 / world=1-1`；后台标签页截图会返回空，这是 IDE 内置浏览器限制，不是页面缺陷。
+
+## 回归脚本入库与星币可达性（v15–v19）
+- **历史回归脚本全部散落在 `/tmp` 且随会话丢失**，等于每次改动都没有可复跑的验收。现已在 `tests/` 落地 7 个零依赖 Node 脚本：`harness.js`（vm + 严格 Canvas/DOM/音频桩）、`smoke.js`、`ui-flow.js`、`invariants.js`、`resume.js`、`starcoin.js`、`probe.js`/`repro.js`。改动后至少复跑 `smoke` + `ui-flow` + `invariants` + `starcoin`。
+- **星币「可达性」必须用几何/动态探针验证，不能只看坐标是否落在地图里**：真实案例 1-3 第 3 枚星币 `(100,6)` 与 1UP 砖 `'1'` 同格（`'1'` 在 `Engine.SOLID` 里），拾取判定要求两轴中心距都 < `starCoinRadius(9px)`，而实心砖把玩家中心挡在 **14px** 外 → 该星币自 v9 起永久不可得，该关「集齐 3 枚星币」这一星永远拿不到（无法满星）。
+- 判定口径：星币**允许贴着实心格摆放**（可从相邻格空中进入 9px），但必须存在「玩家 AABB 不与实心/危险格重叠」的位置使中心进入半径。`tests/starcoin.js` 以 1px 步进扫描星币周围 ±4 格给出最近中心距，并带「挪到同列上方一格后应判定可达」的负对照，防止校验恒真；修关卡只改 JSON 坐标，**不要放宽 `starCoinRadius`**（会同时改 36 枚星币手感）。
+- Node vm 桩必须能驱动 `requestAnimationFrame`（测试手动 `tick`）、提供严格 2D 上下文（所有数值参数必须有限数、`arc` 半径非负、未实现 API 直接报错）、并从 `index.html` 解析 id 建 DOM，才能在没有浏览器时跑真实主循环与 12 关渲染。
+- 深渊种子取自 `Date.now()`，**快照恢复类测试必须固定时钟**（`createHarness({ fixedNow })`），否则「240 帧内是否死亡」随机，测试会偶发失败。
+- 切界 `phase.eject` 期间（≤3 帧）玩家 AABB 会短暂与实心格重叠，这是限速推出的中间态；巡检判「嵌入实心」必须排除 eject 帧，否则 3 角色 × 12 关会得到大量假阳性。
+- 动态难度按关卡累积连败，按 1..12 顺序跑机器人会改变后关的土狼时间与机关周期；定位单关问题必须用独立会话（`tests/repro.js`）复现，不能拿连续巡检结果当证据。
+- 版本同步三处（`index.html` 的 `?v=`、`js/main.js` 的 `BUILD`、`sw.js` 的 `CACHE_NAME` + ASSETS 里的 `?v=`）已由 `tests/smoke.js` 静态断言检查，忘记升级会直接 FAIL。

@@ -17,7 +17,7 @@
   const Hints = global.Hints;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v18';
+  const BUILD = 'v19';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
