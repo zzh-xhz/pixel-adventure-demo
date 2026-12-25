@@ -170,6 +170,22 @@ h2 { font-size: calc(clamp(16px, 4vw, 26px) * var(--ui-font-scale, 1)); color: #
 .level-cell .lv-cleared { font-size: calc(clamp(7px, 1.5vw, 9px) * var(--ui-font-scale, 1)); color: #c8d2f0; font-weight: 500; line-height: 1.2; }
 
 .stars { font-size: calc(clamp(28px, 7vw, 44px) * var(--ui-font-scale, 1)); color: #ffd84d; letter-spacing: 6px; text-shadow: 0 3px 0 #a86418; margin: 4px 0 8px; }
+/* 结算徽章：依次弹入，给「我做到了」的即时确认 */
+.clear-badges { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: -2px 0 10px; }
+.clear-badges .badge {
+  font-size: calc(clamp(10px, 2.2vw, 12px) * var(--ui-font-scale, 1));
+  font-weight: 700; padding: 3px 10px; border-radius: 999px;
+  background: rgba(255, 216, 77, .12); color: #ffd84d; border: 1px solid rgba(255, 216, 77, .75);
+  animation: badgeIn .34s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.clear-badges .badge:nth-child(2) { animation-delay: .08s; }
+.clear-badges .badge:nth-child(3) { animation-delay: .16s; }
+#badge-nodeath { color: #7ef08e; border-color: rgba(126, 240, 142, .75); background: rgba(126, 240, 142, .12); }
+@keyframes badgeIn {
+  0% { transform: scale(.55) translateY(7px); opacity: 0; }
+  65% { transform: scale(1.09); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
 .stat-list { font-size: calc(clamp(11px, 2.5vw, 14px) * var(--ui-font-scale, 1)); color: #d8e0ff; line-height: 1.8; white-space: pre-line; }
 .settings-list {
   display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px;

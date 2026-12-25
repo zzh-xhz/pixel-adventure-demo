@@ -375,6 +375,7 @@
       this.bullets = [];
       this.particles = [];
       this.popups = [];
+      this.flyers = [];
       this.bumps = [];
       this.crumbles = new Map();
       this.checkpoints = [];
@@ -400,6 +401,8 @@
       this.hitStop = 0;
       this.coinStreak = 0;
       this.coinTimer = 0;
+      this.luckyPity = 0;
+      this.luckyHits = 0;
       this.progressStep = 0;
       this.maxCombo = 0;
       this.stuckFrames = 0;
@@ -485,9 +488,54 @@
       this.shakeMag = Math.max(this.shakeMag, mag || 2);
     }
 
+    // 即时反馈：拾取物飞向 HUD 的吸附粒子（纯表现，不影响判定）
+    spawnFlyer(x, y, kind) {
+      if (!(global.Config && global.Config.FEATURES.JUICE)) return;
+      const T20 = global.Config.TUNING;
+      if (this.flyers.length >= T20.juiceFlyerMax) this.flyers.shift();
+      this.flyers.push({ x, y, kind: kind || 'coin', t: 0 });
+    }
+
+    updateFlyers() {
+      if (!this.flyers) this.flyers = [];
+      const T20 = global.Config.TUNING;
+      const pull = T20.juiceFlyerPull, life = T20.juiceFlyerLife;
+      for (let i = this.flyers.length - 1; i >= 0; i--) {
+        const f = this.flyers[i];
+        f.t++;
+        // HUD 金币区（屏幕坐标）固定，先把世界坐标转屏幕再靠拢
+        const sx = f.x - this.cameraX;
+        const nx = sx + (250 - sx) * pull;
+        const ny = f.y + (8 - f.y) * pull;
+        f.x = nx + this.cameraX;
+        f.y = ny;
+        if (f.t >= life) this.flyers.splice(i, 1);
+      }
+    }
+
     addScore(n, x, y) {
       this.score += n;
       if (x != null) this.addPopup(x, y, '+' + n, '#ffd84d');
+    }
+
+    // 幸运砖：普通砖顶撞随机掉星尘，连续未中达到保底次数后必出
+    tryLuckyBrick(col, row) {
+      if (!(global.Config && global.Config.FEATURES.LUCKY_BRICK)) return;
+      const T20 = global.Config.TUNING;
+      if (this.luckyHits >= T20.luckyBrickMaxPerRun) return;   // 每局上限，防刷星尘
+      this.luckyPity++;
+      if (this.luckyPity < T20.luckyBrickPity && !(Math.random() < T20.luckyBrickChance)) return;
+      this.luckyPity = 0;
+      this.luckyHits++;
+      const n = T20.luckyStardust;
+      const x = col * T + 8, y = row * T;
+      this.addScore(300, x, y - 20);
+      this.addPopup(x, y - 20, '幸运 +' + n + ' 星尘', '#ffe066', true);
+      this.addParticles(x, y + 4, '#ffe066', 10, 2.2);
+      this.addShake(4, 1.5);
+      this.spawnFlyer(x, y + 4, 'star');
+      this.game.audio.play('key');
+      if (global.Meta && global.Meta.addStardust) global.Meta.addStardust(n);
     }
 
     grantCoin(col, row) {
@@ -497,6 +545,7 @@
       const pitch = 1 + Math.min(0.6, this.coinStreak * 0.05);
       this.addScore(100, col * T + 8, row * T - 2);
       this.addParticles(col * T + 8, row * T + 4, '#ffd84d', 5, 1.5);
+      this.spawnFlyer(col * T + 8, row * T + 4, 'coin');
       this.game.audio.play('coin', pitch);
       if (this.coinStreak % 10 === 0) {
         this.addScore(500, col * T + 8, row * T - 12);
@@ -535,7 +584,11 @@
         return;
       }
       this.bumps.push({ col, row, t: 10 });
-      if (tile === 'B') { this.game.audio.play('bump'); return; }
+      if (tile === 'B') {
+        this.game.audio.play('bump');
+        this.tryLuckyBrick(col, row);
+        return;
+      }
       if (tile === 'O') {
         const key = col + ',' + row;
         const left = this.brickCoins.get(key) || 0;
@@ -687,6 +740,7 @@
       if (global.Phase) global.Phase.update(this, input);
       if (this.warpCooldown > 0) this.warpCooldown--;
       if (this.shake > 0) this.shake--;
+      this.updateFlyers();
       if (this.flash > 0) this.flash--;
       if (this.coinTimer > 0) {
         this.coinTimer--;
@@ -737,7 +791,16 @@
         if (this.pendingInput.jump > 0) this.pendingInput.jump--;
         if (this.pendingInput.fire > 0) this.pendingInput.fire--;
       }
-      if (p.onGround) p.combo = 0;
+      if (p.onGround) {
+        const min = global.Config ? global.Config.TUNING.comboBreakMin : 3;
+        if (p.combo >= min && global.Config && global.Config.FEATURES.COMBO_BREAK_HINT) {
+          const best = this.maxCombo || 0;
+          this.addPopup(p.x + p.w / 2, p.y - 10,
+            best > p.combo ? '连踩 x' + p.combo + ' · 最佳 x' + best : '连踩 x' + p.combo + ' 结束',
+            '#ffb347');
+        }
+        p.combo = 0;
+      }
       this.checkSprings();
 
       // 进度里程碑：持续给正向反馈

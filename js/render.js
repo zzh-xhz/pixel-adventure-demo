@@ -829,6 +829,14 @@
       rect(ctx, pt.x - cam, pt.y, pt.size, pt.size, pt.color);
     }
     ctx.globalAlpha = 1;
+    const flyLife = (global.Config && global.Config.TUNING.juiceFlyerLife) || 42;
+    for (const f of world.flyers || []) {
+      const fx = f.x - cam, fy = f.y;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (flyLife - f.t) / 12));
+      rect(ctx, fx - 2, fy - 2, 4, 4, f.kind === 'star' ? '#ffe066' : '#ffd84d');
+      rect(ctx, fx - 1, fy - 1, 2, 2, '#ffffff');
+    }
+    ctx.globalAlpha = 1;
     for (const q of world.popups) {
       ctx.globalAlpha = Math.min(1, q.life / 15);
       ctx.font = q.big ? 'bold 10px monospace' : 'bold 7px monospace';

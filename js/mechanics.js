@@ -169,6 +169,8 @@
         world.addPopup(cx, cy - 14, '星币 ' + m.gotCount + '/3', '#ffd84d', true);
         world.addParticles(cx, cy, '#ffe066', 12, 2.4);
         world.addShake(4, 1.6);
+        world.spawnFlyer(cx, cy, 'star');
+        world.hitStop = Math.max(world.hitStop, P(T.juiceStarHitStop, 3));
         if (world.game.audio) world.game.audio.play('coin');
       }
     }

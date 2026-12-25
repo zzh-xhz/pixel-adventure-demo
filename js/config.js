@@ -18,7 +18,10 @@
     ACCESSIBILITY: true,     // 降低闪光 / 色盲高对比 / 震动 / 字号缩放
     FX_DEGRADE_TOGGLE: true, // 特效降级手动开关（与自动 fps 降级并存）
     ENEMY_HARD_SPEC: true,   // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
-    LEVEL_HINTS: true        // 高难关/卡关自适应提示横幅（非阻塞，不写存档）
+    LEVEL_HINTS: true,       // 高难关/卡关自适应提示横幅（非阻塞，不写存档）
+    JUICE: true,             // 即时反馈：拾取吸附粒子 / 星币顿帧 / 结算徽章
+    LUCKY_BRICK: true,       // 幸运砖：随机掉星尘，带保底
+    COMBO_BREAK_HINT: true   // 连踩断档时提示本次与个人最佳差距
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -164,9 +167,25 @@
     hintCooldownFrames: 600,       // 同一提示最短间隔（10 秒）
     hintDeathThreshold: 2,         // 同一位置连续死亡达到该次数触发自适应提示
     hintDeathSpanCols: 6,          // 死亡热区合并宽度（格）
-    hintScanCols: 14               // 向前扫描地形/敌人的列数
-  };
+    hintScanCols: 14,              // 向前扫描地形/敌人的列数
 
+    // 即时反馈（v20 多巴胺层）：全部只影响表现，不改物理与判定
+    juiceFlyerLife: 42,            // 吸附粒子存活帧数
+    juiceFlyerMax: 24,             // 同屏吸附粒子上限（防爆量）
+    juiceFlyerPull: 0.16,          // 每帧向 HUD 靠拢的比例
+    juiceStarHitStop: 3,           // 拾取星币的顿帧帧数（只此一处用顿帧）
+    juiceBadgeFrames: 60,          // 结算徽章依次弹入的间隔帧数
+
+    // 幸运砖：随机性有保底，避免连续空手
+    luckyBrickChance: 0.06,        // 普通砖顶撞出星尘的概率
+    luckyBrickPity: 8,             // 连续多少次未中后必出
+    luckyStardust: 3,              // 单次幸运砖星尘
+    luckyBrickMaxPerRun: 3,        // 每局命中上限，防止反复重玩同一关刷星尘
+    luckyBrickPopChance: 0.02,     // 幸运砖额外掉 1UP 的概率
+
+    // 连踩断档提示
+    comboBreakMin: 3               // 本次连踩达到该值才提示，避免刷屏
+  };
   // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
   const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',

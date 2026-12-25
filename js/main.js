@@ -17,7 +17,7 @@
   const Hints = global.Hints;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v19';
+  const BUILD = 'v20';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -1016,6 +1016,11 @@
 
     setText('clear-title', idx === Levels.length - 1 ? '全部通关！' : '第 ' + world.def.world + ' 关 过关！');
     setText('clear-stars', '★'.repeat(stars) + '☆'.repeat(3 - stars));
+    // 结算徽章：首通/破纪录/满星/零死亡，给一次明确的「我做到了」反馈
+    const newRecord = prev == null || elapsed < prev;
+    toggleClass('badge-record', 'hidden', !newRecord);
+    toggleClass('badge-perfect', 'hidden', stars !== 3);
+    toggleClass('badge-nodeath', 'hidden', (Game.attemptDeaths || 0) > 0);
     setText('clear-stats',
       '★ 通关：达成\n' +
       '★ 星币：' + gotCoins + '/3（' + (earned[1] ? '达成' : '未达成') + '，需切界才可见 1 枚）\n' +
@@ -1105,7 +1110,11 @@
       renderDaily();
       toast('已收录分享记录：' + rec.time + 's');
     });
-    onClick('btn-levels-back', () => { Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-levels-back', () => {
+      // 退出选关即释放上一局，避免「暂停→选关→返回」后 Game.world 残留
+      Game.world = null;
+      Game.state = 'menu'; renderMenu(); showScreen('screen-menu');
+    });
     onClick('btn-growth', () => {
       if (!growthEnabled()) { toast('局外成长未启用'); return; }
       Game.state = 'growth'; renderGrowth(); showScreen('screen-growth');
