@@ -607,5 +607,14 @@
  "phaseSwap": [],
  "phaseSegments": [],
  "warps": [],
- "hiddenContents": {}
+ "hiddenContents": {},
+ "hints": [
+  {
+   "id": "fire-sea-1",
+   "col": 26,
+   "range": 7,
+   "title": "火海 · 切界 + 二段跳",
+   "text": "贴边按住 ▶ 起跳并全程按住「跳」，到最高点按「切」换到 B 界平台，再按「跳」二段跳落到对岸"
+  }
+ ]
 }

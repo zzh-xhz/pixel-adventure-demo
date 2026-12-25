@@ -122,6 +122,7 @@
       mechanicEntities, mechanic: j.mechanic, bossSpec,
       boss: !!bossSpec, speedrun: !!j.speedrun,
       recommendedRole: j.recommendedRole,
+      hints: j.hints || [],
       spawn: { col: j.spawn[0], row: j.spawn[1] }
     };
   }

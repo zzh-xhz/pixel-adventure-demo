@@ -14,9 +14,10 @@
   const Telemetry = global.Telemetry;
   const Difficulty = global.Difficulty;
   const Accessibility = global.Accessibility;
+  const Hints = global.Hints;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v17';
+  const BUILD = 'v18';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -81,6 +82,12 @@
     syncFireButton();
   }
 
+  // 非阻塞提示横幅：仅显示 Hints 状态机返回的当前提示，不暂停不写存档
+  function renderHint(h) {
+    toggleClass('hint-banner', 'hidden', !h);
+    if (h) { setText('hint-title', h.title); setText('hint-text', h.text); }
+  }
+
   function syncFireButton() {
     const playing = Game.state === 'playing';
     const btn = $('btn-fire') || document.querySelector('.tbtn.fire');
@@ -134,15 +141,16 @@
     if (Accessibility) Accessibility.applyCss(Game.save, stage);
     // 按键尺寸按舞台缩放，避免在手机上过大遮挡画面
     const bs = Game.save.settings.btnScale || 1;
-    const px = (n) => Math.max(18, Math.round(n * scale * bs)) + 'px';
-    stage.style.setProperty('--btn-dir', px(26));
-    stage.style.setProperty('--btn-jump', px(32));
-    stage.style.setProperty('--btn-small', px(23));
-    stage.style.setProperty('--btn-gap', px(7));
+    const px = (n) => Math.max(20, Math.round(n * scale * bs)) + 'px';
+    // 等比放大 20–30%：仍按舞台 scale 计算，配合设置中的小/标准/大三档
+    stage.style.setProperty('--btn-dir', px(32));
+    stage.style.setProperty('--btn-jump', px(40));
+    stage.style.setProperty('--btn-small', px(28));
+    stage.style.setProperty('--btn-gap', px(9));
     // 触屏按键标签同样跟随字号缩放
     const fscale = Accessibility ? Accessibility.get(Game.save).fontScale : 1;
-    stage.style.setProperty('--btn-font', px(10 * fscale));
-    stage.style.setProperty('--btn-pad', px(9));
+    stage.style.setProperty('--btn-font', px(12 * fscale));
+    stage.style.setProperty('--btn-pad', px(11));
   }
 
   function tryLockLandscape() {
@@ -1230,12 +1238,13 @@
             observeWorld(Game.world);
             if (Game.abyss.active) handleAbyssEvent();
             syncFireButton();
+            renderHint(Hints ? Hints.update(Game.world) : null);
           } catch (e) {
             stepErrors++;
             if (stepErrors < 5) toast('本帧异常已跳过', 1200);
             else if (stepErrors === 5) { Game.state = 'paused'; showScreen('screen-pause'); toast('检测到异常，已暂停', 2400); }
           }
-        }
+        } else renderHint(null);
       },
       () => {
         sampleFps();

@@ -61,18 +61,21 @@ html, body {
 .pad-right { flex-direction: column; align-items: flex-end; justify-content: flex-end; }
 .pad-row { display: flex; align-items: flex-end; gap: var(--btn-gap, 8px); }
 .tbtn {
-  width: var(--btn-dir, 28px); height: var(--btn-dir, 28px);
-  border-radius: 50%; border: 2px solid rgba(255,255,255,.6);
-  background: rgba(20, 28, 56, var(--btn-opacity, .58));
-  color: #fff; font-weight: 900; font-size: var(--btn-font, 10px);
+  width: var(--btn-dir, 34px); height: var(--btn-dir, 34px);
+  border-radius: 50%; border: 2px solid rgba(255,255,255,.7);
+  background: linear-gradient(180deg, rgba(66,84,140,var(--btn-opacity,.72)), rgba(20,28,56,var(--btn-opacity,.72)));
+  color: #fff; font-weight: 900; font-size: var(--btn-font, 12px);
+  text-shadow: 0 1px 2px rgba(0,0,0,.55);
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 3px 10px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.25);
+  box-shadow: 0 4px 12px rgba(0,0,0,.34), inset 0 2px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.18);
   touch-action: none; cursor: pointer; flex: 0 0 auto;
+  transition: transform .08s, filter .08s;
 }
-.tbtn.jump { width: var(--btn-jump, 33px); height: var(--btn-jump, 33px); background: rgba(232, 76, 78, var(--btn-opacity, .68)); border-color: rgba(255,220,220,.8); }
-.tbtn.fire, .tbtn.phase { width: var(--btn-small, 24px); height: var(--btn-small, 24px); }
-.tbtn.fire { background: rgba(240, 126, 40, var(--btn-opacity, .72)); border-color: rgba(255,224,170,.85); }
-.tbtn.phase { background: rgba(112, 76, 196, var(--btn-opacity, .72)); border-color: rgba(206,180,255,.9); }
+.tbtn.jump { width: var(--btn-jump, 40px); height: var(--btn-jump, 40px);
+  background: linear-gradient(180deg, rgba(255,122,116,var(--btn-opacity,.82)), rgba(210,48,56,var(--btn-opacity,.82))); border-color: rgba(255,225,220,.9); }
+.tbtn.fire, .tbtn.phase { width: var(--btn-small, 29px); height: var(--btn-small, 29px); }
+.tbtn.fire { background: linear-gradient(180deg, rgba(255,174,74,var(--btn-opacity,.84)), rgba(218,96,20,var(--btn-opacity,.84))); border-color: rgba(255,232,175,.92); }
+.tbtn.phase { background: linear-gradient(180deg, rgba(170,128,255,var(--btn-opacity,.84)), rgba(96,58,180,var(--btn-opacity,.84))); border-color: rgba(220,198,255,.94); }
 /* 无文字教学：首次靠近双界段时只做一次呼吸高亮，不弹窗、不暂停 */
 .tbtn.phase.hint { animation: phaseHint 1s ease-in-out infinite; }
 @keyframes phaseHint {
@@ -121,17 +124,34 @@ h2 { font-size: calc(clamp(16px, 4vw, 26px) * var(--ui-font-scale, 1)); color: #
 .btn-col { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
 .btn-col .btn { width: 100%; margin: 0; }
 .btn {
-  flex: 1 1 0; min-width: 0; padding: 8px 10px;
-  border-radius: 9px; border: 2px solid rgba(255,255,255,.3);
-  background: rgba(255,255,255,.12); color: #fff;
-  font-size: calc(clamp(11px, 2.6vw, 15px) * var(--ui-font-scale, 1)); font-weight: 800; cursor: pointer;
-  touch-action: manipulation;
+  flex: 1 1 0; min-width: 0; padding: 10px 12px;
+  border-radius: 12px; border: 2px solid rgba(255,255,255,.34);
+  background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.08));
+  box-shadow: 0 4px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.28);
+  color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4);
+  font-size: calc(clamp(12px, 2.9vw, 16px) * var(--ui-font-scale, 1)); font-weight: 800; cursor: pointer;
+  touch-action: manipulation; transition: transform .1s, filter .1s, border-color .1s;
 }
-.btn.primary { background: linear-gradient(180deg, #ffca3a, #f08a24); border-color: #ffe58a; color: #3b1d06; }
-.btn:active { transform: scale(.97); filter: brightness(1.1); }
+.btn:hover { border-color: rgba(255,255,255,.62); filter: brightness(1.08); }
+.btn.primary { background: linear-gradient(180deg, #ffd454, #f08a24); border-color: #ffe89a; color: #3b1d06; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.btn:active { transform: scale(.97); filter: brightness(1.15); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .hint { font-size: calc(clamp(9px, 2vw, 12px) * var(--ui-font-scale, 1)); color: #8f9ecb; margin-top: 2.5%; }
 .hint.total { color: #ffd84d; margin-top: 1%; }
+
+/* 卡关 / 高难机关非阻塞提示横幅：只覆盖画面上沿，不暂停、不挡按键 */
+.hint-banner {
+  position: absolute; left: 50%; top: 6%; transform: translateX(-50%);
+  width: min(88%, 520px); z-index: 15; pointer-events: none;
+  background: linear-gradient(180deg, rgba(38,46,86,.94), rgba(20,26,52,.94));
+  border: 2px solid rgba(255,216,77,.8); border-radius: 12px;
+  padding: 6px 12px; text-align: center;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.22);
+  transition: opacity .25s;
+}
+.hint-banner.hidden { opacity: 0; visibility: hidden; }
+.hint-title { font-size: calc(clamp(11px, 2.4vw, 15px) * var(--ui-font-scale, 1)); font-weight: 900; color: #ffd84d; }
+.hint-text { font-size: calc(clamp(9px, 2vw, 13px) * var(--ui-font-scale, 1)); color: #eef2ff; line-height: 1.4; margin-top: 2px; }
 
 .level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5%; margin: 2% 0; }
 .level-cell {

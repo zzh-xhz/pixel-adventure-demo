@@ -21,6 +21,7 @@
   const STOMP_TOLERANCE = P(TU.stompTolerancePx, 6);
   const STOMP_BOUNCE = P(TU.stompBounceSpeed, 320) / 60;
   const TURN_ON_LEDGE = TU.enemyTurnOnLedge !== false;
+  const INPUT_BUFFER = Math.max(1, Math.round(P(TU.inputBufferFrames, 10)));
   const hardSpec = () => F.ENEMY_HARD_SPEC !== false;
   // 仅 ?v6=1 对照时使用的旧三角色速度系数，硬规格开启后一律单一 moveSpeed
   const V6_SPEED = {
@@ -156,8 +157,28 @@
       return false;
     }
 
+    // 假离地自愈：脚下紧贴实心格且已停止上升时，恢复着地并重置跳跃预算，
+    // 防止 resolveOverlap / 移动平台挤压把 onGround 误清为 false 后永久无法起跳
+    ensureGround(world) {
+      if (this.onGround || this.vy < 0 || !world || !world.map) return;
+      const r = Math.floor((this.y + this.h + 1) / T);
+      const c0 = Math.floor((this.x + 2) / T), c1 = Math.floor((this.x + this.w - 2) / T);
+      for (let c = c0; c <= c1; c++) {
+        if (!world.map.isSolid(c, r)) continue;
+        this.y = r * T - this.h;
+        this.vy = 0;
+        // 不直接置 onGround=true：让本帧 moveAndCollide 正常落地后再统一重置
+        // 每次离地预算，避免假离地自愈在中途刷新悬浮/返还跳额度
+        this.onGround = false;
+        this.coyote = this.coyoteBonusFrames || world.coyoteFrames || 7;
+        this.jumpsUsed = 0;
+        return;
+      }
+    }
+
     update(world, input) {
       const c = this.char;
+      this.ensureGround(world);
       if (this.invuln > 0) this.invuln--;
       if (this.starTimer > 0) this.starTimer--;
       if (this.fireCooldown > 0) this.fireCooldown--;
@@ -200,7 +221,8 @@
 
       // 投掷：火力形态扔火球（可破防），其余形态扔能量弹（弱但通用）
       if (this.throwCooldown > 0) this.throwCooldown--;
-      if (input.pressed('fire') && this.throwCooldown <= 0) {
+      const fireEdge = input.pressed('fire') || (world.pendingInput && world.pendingInput.fire > 0);
+      if (fireEdge && this.throwCooldown <= 0) {
         if (this.fire) {
           world.spawnProjectile(this, 'fire');
           this.throwCooldown = FIRE_COOLDOWN;
@@ -209,9 +231,14 @@
           world.spawnProjectile(this, 'orb');
           this.throwCooldown = ORB_COOLDOWN;
         }
+        if (world.pendingInput) world.pendingInput.fire = 0;
       }
 
-      if (input.pressed('jump')) this.jumpBuffer = 8;
+      const jumpEdge = input.pressed('jump') || (world.pendingInput && world.pendingInput.jump > 0);
+      if (jumpEdge) {
+        this.jumpBuffer = 8;
+        if (world.pendingInput) world.pendingInput.jump = 0;
+      }
       else if (this.jumpBuffer > 0) this.jumpBuffer--;
       if (this.onGround) {
         this.coyote = this.coyoteBonusFrames || world.coyoteFrames || 7; this.jumpsUsed = 0;
@@ -377,6 +404,8 @@
       this.maxCombo = 0;
       this.stuckFrames = 0;
       this.lastX = 0;
+      // 跳/扔边沿缓冲：跨 hitStop / phase.eject / 受击硬直等提前返回帧存活，直到被玩家逻辑消费
+      this.pendingInput = { jump: 0, fire: 0 };
 
       const spawn = checkpoint || levelDef.spawn;
       const px = spawn.col * T;
@@ -400,6 +429,7 @@
       if (!this.flag) this.flag = { col: this.cols - 5, row: 4, x: (this.cols - 5) * T + 6, y: 4 * T };
       if (global.Phase) global.Phase.attach(this);
       if (global.Mechanics) global.Mechanics.attach(this);
+      if (global.Hints) global.Hints.attach(this);
       this.cameraX = E.clamp(this.player.x - E.WIDTH * 0.35, 0, Math.max(0, this.cols * T - E.WIDTH));
     }
 
@@ -625,6 +655,7 @@
       this.hitStop = 0;
       this.flash = 0;
       this.stuckFrames = 0;
+      if (this.pendingInput) { this.pendingInput.jump = 0; this.pendingInput.fire = 0; }
       if (this.phase) { this.phase.eject = null; this.phase.hitStun = 0; this.phase.buffer = 0; }
       if (cp) p.setBig(true, this.map);
       if (global.Mechanics) global.Mechanics.onRespawn(this);
@@ -646,6 +677,12 @@
 
     update(input) {
       this.frame++;
+      // 早退帧之前先捕获跳/扔边沿：hitStop / eject / 过关动画期间 Input.endFrame 会清边沿，
+      // 缓冲保证松手前按下的输入不会丢失，且只在 Player.update 真正执行时才逐帧衰减
+      if (this.pendingInput && input && input.pressed) {
+        if (input.pressed('jump')) this.pendingInput.jump = INPUT_BUFFER;
+        if (input.pressed('fire')) this.pendingInput.fire = INPUT_BUFFER;
+      }
       // 切界状态机放在 hitStop 之前：硬直期间只缓存，脱离硬直后自动消费
       if (global.Phase) global.Phase.update(this, input);
       if (this.warpCooldown > 0) this.warpCooldown--;
@@ -696,6 +733,10 @@
         return;
       }
       p.update(this, input);
+      if (this.pendingInput) {
+        if (this.pendingInput.jump > 0) this.pendingInput.jump--;
+        if (this.pendingInput.fire > 0) this.pendingInput.fire--;
+      }
       if (p.onGround) p.combo = 0;
       this.checkSprings();
 

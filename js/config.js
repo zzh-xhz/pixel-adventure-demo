@@ -17,7 +17,8 @@
     ADAPTIVE_DIFFICULTY: true, // 主关连败暗中放宽（无任何玩家侧提示）
     ACCESSIBILITY: true,     // 降低闪光 / 色盲高对比 / 震动 / 字号缩放
     FX_DEGRADE_TOGGLE: true, // 特效降级手动开关（与自动 fps 降级并存）
-    ENEMY_HARD_SPEC: true    // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
+    ENEMY_HARD_SPEC: true,   // 敌人与碰撞硬规格：单一匀速 + 巡逻折返 + 先踩踏后致死
+    LEVEL_HINTS: true        // 高难关/卡关自适应提示横幅（非阻塞，不写存档）
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -155,7 +156,15 @@
     fontScales: [0.9, 1, 1.15, 1.3],
     reduceFlashAlphaScale: 0.25,   // 降低闪光：反色/闪白强度系数
     reduceFlashShakeScale: 0.3,    // 降低闪光：屏震幅度系数
-    colorBlindAlpha: 0.9           // 色盲高对比：纹理/边框不透明度
+    colorBlindAlpha: 0.9,          // 色盲高对比：纹理/边框不透明度
+
+    // 输入缓冲与卡关提示
+    inputBufferFrames: 10,         // 跳/扔边沿跨 hitStop/eject 早退帧的缓冲帧数
+    hintDisplayFrames: 420,        // 提示横幅展示时长（7 秒）
+    hintCooldownFrames: 600,       // 同一提示最短间隔（10 秒）
+    hintDeathThreshold: 2,         // 同一位置连续死亡达到该次数触发自适应提示
+    hintDeathSpanCols: 6,          // 死亡热区合并宽度（格）
+    hintScanCols: 14               // 向前扫描地形/敌人的列数
   };
 
   // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
@@ -163,7 +172,7 @@
   const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
     'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
-    'ENEMY_HARD_SPEC'];
+    'ENEMY_HARD_SPEC', 'LEVEL_HINTS'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;

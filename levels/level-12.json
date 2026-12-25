@@ -782,5 +782,14 @@
  "phaseSwap": [],
  "phaseSegments": [],
  "warps": [],
- "hiddenContents": {}
+ "hiddenContents": {},
+ "hints": [
+  {
+   "id": "fire-sea-3",
+   "col": 17,
+   "range": 7,
+   "title": "终局火海 · 换界绕行",
+   "text": "先按「切」进入 B 界避开火海；终局 Boss 破绽只在 B 界，用「火」或踩踏突破"
+  }
+ ]
 }

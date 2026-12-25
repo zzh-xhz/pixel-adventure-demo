@@ -1,12 +1,12 @@
-const CACHE_NAME = 'pixel-adventure-v18';
+const CACHE_NAME = 'pixel-adventure-v19';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
-  './js/save.js?v=17', './js/config.js?v=17', './js/difficulty.js?v=17', './js/accessibility.js?v=17',
-  './js/audio.js?v=17', './js/engine.js?v=17',
-  './js/phase.js?v=17', './js/role.js?v=17', './js/entities.js?v=17', './js/level-loader.js?v=17',
-  './js/levels.js?v=17', './js/mechanics.js?v=17', './js/room-gen.js?v=17', './js/meta.js?v=17',
-  './js/telemetry.js?v=17', './js/daily.js?v=17', './js/abyss.js?v=17', './js/abyss-buffs.js?v=17',
-  './js/render.js?v=17', './js/main.js?v=17',
+  './js/save.js?v=18', './js/config.js?v=18', './js/difficulty.js?v=18', './js/accessibility.js?v=18',
+  './js/audio.js?v=18', './js/engine.js?v=18',
+  './js/hints.js?v=18', './js/phase.js?v=18', './js/role.js?v=18', './js/entities.js?v=18', './js/level-loader.js?v=18',
+  './js/levels.js?v=18', './js/mechanics.js?v=18', './js/room-gen.js?v=18', './js/meta.js?v=18',
+  './js/telemetry.js?v=18', './js/daily.js?v=18', './js/abyss.js?v=18', './js/abyss-buffs.js?v=18',
+  './js/render.js?v=18', './js/main.js?v=18',
   './levels/daily-rooms.json', './levels/abyss-rooms.json', './levels/meta-content.json',
   './levels/level-01.json', './levels/level-02.json', './levels/level-03.json',
   './levels/level-04.json', './levels/level-05.json', './levels/level-06.json',

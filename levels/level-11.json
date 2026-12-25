@@ -594,5 +594,14 @@
  "phaseSwap": [],
  "phaseSegments": [],
  "warps": [],
- "hiddenContents": {}
+ "hiddenContents": {},
+ "hints": [
+  {
+   "id": "fire-sea-2",
+   "col": 22,
+   "range": 7,
+   "title": "限时火海 · 连跳不犹豫",
+   "text": "倒计时紧：坑沿起跳按住「跳」，空中再按一次「跳」二段跳；踩怪连踩可补时"
+  }
+ ]
 }
