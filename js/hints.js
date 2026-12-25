@@ -121,7 +121,8 @@
       }
     }
     // 首次遭遇：新怪进入视野时，用图鉴说明「它是什么、怎么处理」，每局每类只弹一次
-    if (global.Bestiary && F.BESTIARY !== false) {
+    // 教学关由顶部教学条接管引导，不叠加提示横幅
+    if (global.Bestiary && F.BESTIARY !== false && !(world.def && world.def.tutorial)) {
       const cam = world.cameraX || 0;
       const viewW = global.Engine ? global.Engine.WIDTH : 480;
       for (const e of world.enemies) {

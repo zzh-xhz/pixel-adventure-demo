@@ -62,8 +62,8 @@ async function main() {
   await h.flush(80);
   const W = h.window;
   const Game = W.Game;
-  ok('脚本数量与 index.html 一致', order.length === 23, order.length + ' 个');
-  ok('23 个模块全部挂载', ['Engine', 'Save', 'Render', 'Entities', 'Daily', 'Abyss', 'Meta', 'Telemetry', 'Hints', 'Config', 'Phase', 'Role', 'Ult', 'Bestiary']
+  ok('脚本数量与 index.html 一致', order.length === 24, order.length + ' 个');
+  ok('24 个模块全部挂载', ['Engine', 'Save', 'Render', 'Entities', 'Daily', 'Abyss', 'Meta', 'Telemetry', 'Hints', 'Config', 'Phase', 'Role', 'Ult', 'Bestiary', 'Tutorial']
     .every((k) => W[k]), Object.keys(W).filter((k) => ['Engine', 'Save', 'Render', 'Entities'].includes(k)).join(','));
   ok('12 关全部加载并就绪', Game && Game.levelsReady === true && W.Levels.length === 12,
     'levelsReady=' + (Game && Game.levelsReady) + ' Levels=' + W.Levels.length);

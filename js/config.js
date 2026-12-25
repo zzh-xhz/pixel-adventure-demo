@@ -26,7 +26,8 @@
     ULTIMATE: true,          // 角色大招能量槽：击杀/收集/切界充能，满槽按「大」释放
     ABYSS_GREED: true,       // 深渊贪婪之门：跳过增益换限时高危 + 星尘翻倍
     BESTIARY: true,          // 怪物图鉴：图鉴界面 + 首次遭遇提示 + 死亡复盘解法 + 首次击败收录
-    COMBAT_TWEAKS: true      // 战斗规则反馈：能量弹被硬壳弹开、火球可击落炮弹、火球/龟壳击杀计入连段
+    COMBAT_TWEAKS: true,     // 战斗规则反馈：能量弹被硬壳弹开、火球可击落炮弹、火球/龟壳击杀计入连段
+    TUTORIAL: true           // 新手教学：训练营关卡 + 7 步引导 + 完成奖励
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -217,7 +218,10 @@
 
     // 战斗规则反馈（v22）
     orbDeflectMax: 3,              // 能量弹被硬壳弹开的最大次数，超过即消散
-    orbDeflectCooldown: 6          // 弹开后的免重复碰撞帧数
+    orbDeflectCooldown: 6,         // 弹开后的免重复碰撞帧数
+
+    // 新手教学（v23）
+    tutorialStardustReward: 30     // 完成教学奖励星尘（走局外账本，立即可消费）
   };
   // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
@@ -225,7 +229,7 @@
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
     'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
     'ENEMY_HARD_SPEC', 'LEVEL_HINTS', 'JUICE', 'LUCKY_BRICK', 'COMBO_BREAK_HINT',
-    'PERFECT_CHAIN', 'ULTIMATE', 'ABYSS_GREED', 'BESTIARY', 'COMBAT_TWEAKS'];
+    'PERFECT_CHAIN', 'ULTIMATE', 'ABYSS_GREED', 'BESTIARY', 'COMBAT_TWEAKS', 'TUTORIAL'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;

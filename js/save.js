@@ -30,6 +30,8 @@
       starCoins: Array.from({ length: LEVEL_COUNT }, () => new Array(STAR_COIN_COUNT).fill(false)),
       speedrunUnlocked: false,
       speedrunBest: null,
+      // v23：是否完成过新手教学（旧存档缺省为 false，不影响任何既有进度）
+      tutorialDone: false,
       settings: { sfx: true, bgm: true, haptic: true, opacity: 0.62, btnScale: 1,
         reduceFlash: false, colorBlind: false, fontScale: 1, lowFx: false },
       updatedAt: 0
@@ -58,6 +60,7 @@
       });
     }
     if (!Array.isArray(out.bestTimes)) out.bestTimes = new Array(LEVEL_COUNT).fill(null);
+    if (typeof out.tutorialDone !== 'boolean') out.tutorialDone = false;
     return out;
   }
 
@@ -109,6 +112,7 @@
     out.speedrunUnlocked = src.speedrunUnlocked === true;
     const sb = Number(src.speedrunBest);
     out.speedrunBest = Number.isFinite(sb) && sb > 0 ? Math.round(sb * 10) / 10 : null;
+    out.tutorialDone = src.tutorialDone === true;
     const s = src.settings && typeof src.settings === 'object' ? src.settings : {};
     out.settings = {
       sfx: s.sfx !== false,

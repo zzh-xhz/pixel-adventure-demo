@@ -294,3 +294,33 @@ h2 { font-size: calc(clamp(16px, 4vw, 26px) * var(--ui-font-scale, 1)); color: #
 .bestiary-role { color: #c8d2f4; }
 .bestiary-how { color: #ffffff; font-weight: 600; }
 .bestiary-reward { color: #9ad8ff; }
+
+/* 新手教学：主菜单新手提示 + 顶部常驻教学条 */
+.newbie-tip {
+  margin: 2px 0 8px; padding: 5px 10px; border-radius: 999px;
+  font-size: calc(clamp(10px, 2.4vw, 13px) * var(--ui-font-scale, 1));
+  font-weight: 700; color: #ffe066; background: rgba(255, 216, 77, .12);
+  border: 1px solid rgba(255, 216, 77, .55);
+  animation: newbiePulse 1.6s ease-in-out infinite;
+}
+@keyframes newbiePulse { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+.tutorial-bar {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  z-index: 30; width: min(92%, 520px);
+  padding: 8px 12px; border-radius: 12px; text-align: left;
+  background: rgba(10, 16, 34, .92); border: 1px solid rgba(126, 240, 142, .7);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  pointer-events: none;
+}
+.tutorial-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.tutorial-tag {
+  font-size: calc(clamp(9px, 2vw, 11px) * var(--ui-font-scale, 1)); font-weight: 800;
+  padding: 1px 8px; border-radius: 999px; color: #0c1a10; background: #7ef08e; white-space: nowrap;
+}
+.tutorial-step { font-size: calc(clamp(11px, 2.5vw, 14px) * var(--ui-font-scale, 1)); font-weight: 800; color: #ffffff; }
+.tutorial-text { font-size: calc(clamp(10px, 2.3vw, 13px) * var(--ui-font-scale, 1)); color: #cfe3d6; line-height: 1.5; }
+.tutorial-dots { display: flex; gap: 5px; margin-top: 6px; }
+.tutorial-dots .tdot { width: 16px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.18); }
+.tutorial-dots .tdot.done { background: #7ef08e; }
+.tutorial-dots .tdot.cur { background: #ffe066; box-shadow: 0 0 6px rgba(255,224,102,.8); }

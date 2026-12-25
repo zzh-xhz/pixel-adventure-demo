@@ -43,13 +43,23 @@
           <div class="hint-title" id="hint-title"></div>
           <div class="hint-text" id="hint-text"></div>
         </div>
+        <div id="tutorial-bar" class="tutorial-bar hidden" aria-live="polite">
+          <div class="tutorial-head">
+            <span class="tutorial-tag">新手教学</span>
+            <span class="tutorial-step" id="tutorial-step"></span>
+          </div>
+          <div class="tutorial-text" id="tutorial-text"></div>
+          <div class="tutorial-dots" id="tutorial-dots"></div>
+        </div>
         <section id="screen-menu" class="screen">
           <div class="menu-box">
             <h1 class="title">像素大冒险</h1>
             <p class="subtitle">随时玩 · 自动存档 · 12 关经典像素闯关</p>
             <div class="char-picker" id="char-picker"></div>
+            <p class="newbie-tip hidden" id="menu-newbie-tip">第一次玩？先过 30 秒新手教学，包教包会 →</p>
             <div class="btn-row">
               <button class="btn primary" id="btn-continue">继续冒险</button>
+              <button class="btn" id="btn-tutorial">新手教学</button>
               <button class="btn" id="btn-new">从头开始</button>
             </div>
             <div class="btn-row">
@@ -64,7 +74,7 @@
             </div>
             <p class="hint" id="menu-save-info"></p>
             <p class="hint total" id="menu-total-info"></p>
-            <p class="hint" id="build-info">v22</p>
+            <p class="hint" id="build-info">v23</p>
           </div>
         </section>
 
@@ -220,28 +230,29 @@
     </div>
   </div>
 
-  <script src="js/save.js?v=22"></script>
-  <script src="js/config.js?v=22"></script>
-  <script src="js/bestiary.js?v=22"></script>
-  <script src="js/difficulty.js?v=22"></script>
-  <script src="js/accessibility.js?v=22"></script>
-  <script src="js/audio.js?v=22"></script>
-  <script src="js/engine.js?v=22"></script>
-  <script src="js/hints.js?v=22"></script>
-  <script src="js/phase.js?v=22"></script>
-  <script src="js/role.js?v=22"></script>
-  <script src="js/ult.js?v=22"></script>
-  <script src="js/entities.js?v=22"></script>
-  <script src="js/level-loader.js?v=22"></script>
-  <script src="js/levels.js?v=22"></script>
-  <script src="js/mechanics.js?v=22"></script>
-  <script src="js/room-gen.js?v=22"></script>
-  <script src="js/meta.js?v=22"></script>
-  <script src="js/telemetry.js?v=22"></script>
-  <script src="js/daily.js?v=22"></script>
-  <script src="js/abyss.js?v=22"></script>
-  <script src="js/abyss-buffs.js?v=22"></script>
-  <script src="js/render.js?v=22"></script>
-  <script src="js/main.js?v=22"></script>
+  <script src="js/save.js?v=23"></script>
+  <script src="js/config.js?v=23"></script>
+  <script src="js/bestiary.js?v=23"></script>
+  <script src="js/tutorial.js?v=23"></script>
+  <script src="js/difficulty.js?v=23"></script>
+  <script src="js/accessibility.js?v=23"></script>
+  <script src="js/audio.js?v=23"></script>
+  <script src="js/engine.js?v=23"></script>
+  <script src="js/hints.js?v=23"></script>
+  <script src="js/phase.js?v=23"></script>
+  <script src="js/role.js?v=23"></script>
+  <script src="js/ult.js?v=23"></script>
+  <script src="js/entities.js?v=23"></script>
+  <script src="js/level-loader.js?v=23"></script>
+  <script src="js/levels.js?v=23"></script>
+  <script src="js/mechanics.js?v=23"></script>
+  <script src="js/room-gen.js?v=23"></script>
+  <script src="js/meta.js?v=23"></script>
+  <script src="js/telemetry.js?v=23"></script>
+  <script src="js/daily.js?v=23"></script>
+  <script src="js/abyss.js?v=23"></script>
+  <script src="js/abyss-buffs.js?v=23"></script>
+  <script src="js/render.js?v=23"></script>
+  <script src="js/main.js?v=23"></script>
 </body>
 </html>

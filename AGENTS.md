@@ -183,3 +183,14 @@
 - 图鉴界面 `screen-bestiary` 支持主菜单与暂停两个入口：`openBestiary()` 用 `Game.bestiaryReturn` 记住来源，`closeBestiary()` 回暂停或主菜单；`Escape` 也能关闭。新增 screen 时记得同步 `tests/ui-flow.js` 的 `SCREENS` 列表（否则「只显示一个屏」断言会漏判）。
 - 首次击败某类怪的「图鉴收录」只存 `world.seenKills` 内存对象，**不写存档**（避免为收集度改存档结构）；`world` 每次重开自动重置。
 - 回归入口新增 `tests/bestiary.js`（37 项）；脚本总数 23 个，`tests/smoke.js` 的脚本数量与模块列表需同步。
+
+## 新手教学与引导（v23）
+- 教学关不走 `levels/*.json`，由 `js/tutorial.js` 的 `buildDef()` 直接产出运行时 def（与 `LevelLoader.adapt` 同形），避免改动 12 关校验与存档星级；`def.tutorial = true` 用于区分。
+- 训练营几何红线：**全程实心地面（无深坑/火海）、只有可踩的步行者（无 K/R/I/A/V/L）、死亡不扣命**。`tests/tutorial.js` 直接扫 grid 断言这三条，防止后续改关卡时破坏「零挫败」前提。
+- 切界教学用 **A 界 13 格高墙**（208px > 单跳上限约 170px）挡住去路，B 界同位置为空；`tests/tutorial.js` 用真实输入验证「A 界撞墙 → 切界 → B 界通过」。改跳跃/重力参数后要复跑。
+- 7 步引导写在 `Tutorial.steps()`，完成条件全部做成**只增不减的观察量**（`jumped/sawKill/sawBump/sawProjectile` + `phase.switches`），玩家提前做对的动作不会因为步骤顺序卡死；`stomp` 步骤同时接受「踩死」与「投掷击杀」。
+- 教学使用独立 adapter：`onPlayerDead → tutorialDead()` 只 `respawnAt(null)` 不扣命；`onLevelClear → tutorialClear()` 写 `save.tutorialDone`、发星尘奖励、再 `startLevel(0)` 自动进 1-1，并用 `Hints.show(world,'first-level',...)` 给首关目标。
+- 教学期间 `renderHint` 传 `null` 且 `Hints.update` 跳过首次遭遇提示（`!(world.def && world.def.tutorial)`），顶部 `#tutorial-bar` 独占引导位；`renderTutorialBar` 只在步骤/显隐变化时写 DOM。
+- 存档新增 `tutorialDone`（默认 false），`migrate` 补字段、`sanitize` 强转布尔，旧存档迁移后为 false 不影响任何既有进度；主菜单只在「未完成教学 + unlockedLevel=0 + 0 星」时把教学按钮设为主按钮并显示提示，避免打扰老玩家。
+- 新增/退出教学要像 daily/abyss 一样成对调用 `leaveTutorial()`（暂停→选关/主菜单、清除本地数据、`startLevel` 入口、`btn-restart`/`resumeGame` 分支）。
+- 回归入口新增 `tests/tutorial.js`（42 项）；脚本总数 24 个，`tests/smoke.js` 的脚本数量与模块列表需同步。

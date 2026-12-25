@@ -16,9 +16,10 @@
   const Accessibility = global.Accessibility;
   const Hints = global.Hints;
   const Bestiary = global.Bestiary;
+  const Tutorial = global.Tutorial;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v22';
+  const BUILD = 'v23';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -48,6 +49,8 @@
     // 深渊试炼：独立 adapter + 局内增益/房间进度；局面快照只写独立 store
     abyss: { active: false, rooms: null, adapter: null, run: null, built: null,
       result: null, pausedByHide: false },
+    // 新手教学：独立 adapter + 步骤状态机，不写关卡进度/星级
+    tutorial: { active: false, adapter: null, state: null },
     // 局外成长/埋点：内容来自 JSON，账本与事件都在独立 key
     meta: { ready: false, kind: 'skins', clearArmed: false, lastCombo: 0 },
     perf: { last: 0, samples: [], fps: 60, low: false }
@@ -288,6 +291,13 @@
       (growthEnabled() ? ' · 星尘 ' + Meta.balance() : '') +
       (growthEnabled() && Meta.talentKind('titleSlot')
         ? ' · 称号 ' + (Meta.titleOf(Game.save.bestCombo || 0) || '暂无') : ''));
+    // 新手引导：只在「没玩过教学 + 还没有任何进度」时把教学做成主入口，避免打扰老玩家
+    const trueBeginner = Game.save.tutorialDone !== true &&
+      (Game.save.unlockedLevel || 0) === 0 && totalStars === 0;
+    const tbtn = $('btn-tutorial');
+    if (tbtn) tbtn.classList.toggle('primary', trueBeginner);
+    const tip = $('menu-newbie-tip');
+    if (tip) tip.classList.toggle('hidden', !trueBeginner);
   }
 
   function renderLevels() {
@@ -625,7 +635,7 @@
     const r = Telemetry.clearLocalData();
     Game.meta.lastStatus = '';
     Game.meta.lastCombo = 0;
-    leaveDaily(); leaveAbyss();
+    leaveDaily(); leaveAbyss(); leaveTutorial();
     Audio.stopBgm();
     // 若从暂停中的每日/深渊进入设置，清除会结束该局；返回时回主菜单，避免停在无 World 的暂停态
     Game.prevState = 'menu';
@@ -634,6 +644,119 @@
     renderLocalData();
     renderGrowth();
     toast('已清除 ' + r.cleared.length + ' 项局外/模式数据，主存档保留', 2600);
+  }
+
+  // ===== 新手教学：训练营 + 7 步引导，独立 adapter 不写关卡进度 =====
+  function makeTutorialAdapter() {
+    const a = {
+      save: Object.assign({}, Game.save, { lives: 3, checkpoint: null }),
+      audio: Audio,
+      persist() {},
+      onMilestone() {}, onReward() {}, onStuck() {}, onBossDefeated() {},
+      onCheckpoint() {},
+      onPlayerDead() { tutorialDead(); },
+      onLevelClear(w) { tutorialClear(w); }
+    };
+    return a;
+  }
+
+  function leaveTutorial() {
+    if (!Game.tutorial.active) return;
+    Game.tutorial.active = false;
+    Game.tutorial.adapter = null;
+    Game.tutorial.state = null;
+    Game.world = null;
+  }
+
+  function startTutorial() {
+    if (!Tutorial || !Tutorial.enabled()) { toast('新手教学未启用'); return; }
+    leaveDaily(); leaveAbyss();
+    const adapter = makeTutorialAdapter();
+    Game.tutorial.active = true;
+    Game.tutorial.adapter = adapter;
+    if (Difficulty) Difficulty.setLevel(null);
+    Game.world = new Entities.World(Tutorial.buildDef(), adapter, null);
+    Game.tutorial.state = Tutorial.createState(Game.world);
+    trackStart(Game.world);
+    Game.state = 'playing';
+    E.Input.releaseAll();
+    showScreen(null);
+    Audio.ensure();
+    tryLockLandscape();
+    Audio.startBgm('grass');
+    resize();
+    renderTutorialBar(Tutorial.current(Game.tutorial.state), Game.tutorial.state);
+    toast('新手教学：跟着顶部提示一步步来，不会掉命', 2400);
+  }
+
+  function tutorialDead() {
+    const w = Game.world;
+    if (!w) return;
+    trackRetry(w);
+    w.respawnAt(null);
+    E.Input.releaseAll();
+    toast('教学不会掉命，再来一次', 1500);
+  }
+
+  function tutorialClear(world) {
+    Audio.stopBgm();
+    Audio.play('clear');
+    trackClear(world, 0);
+    // 完成奖励：+星尘，立刻能在局外成长里消费，形成第一个目标梯度
+    let reward = 0;
+    if (Meta && Meta.enabled()) {
+      reward = Math.max(0, Math.floor(TU.tutorialStardustReward == null ? 30 : TU.tutorialStardustReward));
+      if (reward > 0) Meta.addStardust(reward);
+    }
+    Game.save.tutorialDone = true;
+    persist();
+    leaveTutorial();
+    // 自动进入 1-1，并给出首关目标提示
+    startLevel(0, null);
+    if (Game.world && Hints) {
+      Hints.show(Game.world, 'first-level', '目标：抵达终点旗帜',
+        '踩怪、顶砖、吃金币都会加分；卡住时屏幕上方会给提示，按「切」可以换世界');
+    }
+    toast('教学完成！奖励 +' + reward + ' 星尘，开始 1-1 绿野初程', 2800);
+  }
+
+  // 每完成一步：弹字 + 粒子 + 音效，给即时正反馈
+  function onTutorialStep(st, state) {
+    const w = Game.world;
+    if (!w || !w.player) return;
+    const p = w.player;
+    w.addPopup(p.x + p.w / 2, p.y - 20, '完成！', '#7ef08e', true);
+    w.addParticles(p.x + p.w / 2, p.y + p.h / 2, '#7ef08e', 12, 2.4);
+    w.addShake(3, 1.4);
+    Audio.play('checkpoint');
+  }
+
+  const tutorialBarState = { visible: null, key: '' };
+  function renderTutorialBar(step, state) {
+    const bar = $('tutorial-bar');
+    if (!bar) return;
+    const show = !!(Game.tutorial.active && Game.state === 'playing' && step && state);
+    if (tutorialBarState.visible !== show) {
+      tutorialBarState.visible = show;
+      bar.classList.toggle('hidden', !show);
+    }
+    if (!show) { tutorialBarState.key = ''; return; }
+    const list = Tutorial.steps();
+    const idx = Math.min(state.index, list.length - 1) + 1;
+    const key = idx + '|' + step.title;
+    if (tutorialBarState.key === key) return;
+    tutorialBarState.key = key;
+    setText('tutorial-step', idx + '/' + list.length + '  ' + step.title);
+    setText('tutorial-text', step.text);
+    const dots = $('tutorial-dots');
+    if (dots) {
+      dots.innerHTML = '';
+      for (let i = 0; i < list.length; i++) {
+        const d = document.createElement('span');
+        d.className = 'tdot' + (i < state.index ? ' done' : (i === state.index ? ' cur' : ''));
+        dots.appendChild(d);
+      }
+    }
   }
 
   // ===== 每日挑战：独立 game adapter，World 拿不到 Game/Game.save，主存档零写入 =====
@@ -1017,6 +1140,7 @@
   function startLevel(index, checkpoint) {
     // 就绪门禁：12 个 JSON 全部加载完成前不允许用旧/空关卡数据开局
     if (!Game.levelsReady || Levels.length < 12) { toast('关卡数据加载中，请稍候', 1600); return; }
+    leaveTutorial();
     const idx = E.clamp(index, 0, Levels.length - 1);
     Game.levelIndex = idx;
     Game.attemptDeaths = 0;
@@ -1061,6 +1185,7 @@
       return;
     }
     if (Game.daily.active) { Audio.startBgm('grass'); return; }
+    if (Game.tutorial.active) { Audio.startBgm('grass'); return; }
     const lv = Levels[Game.levelIndex];
     if (lv) Audio.startBgm(lv.boss ? 'boss' : (lv.theme === 'water' ? 'water' : lv.theme));
   }
@@ -1187,6 +1312,7 @@
 
   function wireUI() {
     onClick('btn-continue', () => startLevel(Game.save.currentLevel, Game.save.checkpoint));
+    onClick('btn-tutorial', startTutorial);
     onClick('btn-new', () => {
       const keep = { selectedCharacter: Game.save.selectedCharacter, settings: Game.save.settings };
       Game.save = Object.assign(Save.defaults(), keep);
@@ -1230,6 +1356,7 @@
     });
     onClick('btn-levels-back', () => {
       // 退出选关即释放上一局，避免「暂停→选关→返回」后 Game.world 残留
+      leaveTutorial();
       Game.world = null;
       Game.state = 'menu'; renderMenu(); showScreen('screen-menu');
     });
@@ -1274,10 +1401,11 @@
       trackRetry(Game.world);
       if (Game.abyss.active) startAbyss(false);
       else if (Game.daily.active) startDaily();
+      else if (Game.tutorial.active) startTutorial();
       else startLevel(Game.levelIndex, null);
     });
-    onClick('btn-pause-levels', () => { leaveDaily(); leaveAbyss(); Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
-    onClick('btn-pause-menu', () => { leaveDaily(); leaveAbyss(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
+    onClick('btn-pause-levels', () => { leaveDaily(); leaveAbyss(); leaveTutorial(); Audio.stopBgm(); Game.state = 'levels'; renderLevels(); showScreen('screen-levels'); });
+    onClick('btn-pause-menu', () => { leaveDaily(); leaveAbyss(); leaveTutorial(); Audio.stopBgm(); Game.state = 'menu'; renderMenu(); showScreen('screen-menu'); });
 
     onClick('btn-next', () => startLevel(Math.min(Levels.length - 1, Game.levelIndex + 1), null));
     onClick('btn-clear-retry', () => { trackRetry(Game.world); startLevel(Game.levelIndex, null); });
@@ -1369,13 +1497,18 @@
             observeWorld(Game.world);
             if (Game.abyss.active) handleAbyssEvent();
             syncFireButton();
-            renderHint(Hints ? Hints.update(Game.world) : null);
+            // 教学期间由顶部教学条接管引导，避免与提示横幅重叠
+            renderHint(Game.tutorial.active ? null : (Hints ? Hints.update(Game.world) : null));
+            if (Game.tutorial.active && Tutorial) {
+              const cur = Tutorial.update(Game.world, Game.tutorial.state, onTutorialStep);
+              renderTutorialBar(cur, Game.tutorial.state);
+            } else renderTutorialBar(null, null);
           } catch (e) {
             stepErrors++;
             if (stepErrors < 5) toast('本帧异常已跳过', 1200);
             else if (stepErrors === 5) { Game.state = 'paused'; showScreen('screen-pause'); toast('检测到异常，已暂停', 2400); }
           }
-        } else renderHint(null);
+        } else { renderHint(null); renderTutorialBar(null, null); }
       },
       () => {
         sampleFps();
