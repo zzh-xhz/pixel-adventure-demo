@@ -171,6 +171,8 @@
         world.addShake(4, 1.6);
         world.spawnFlyer(cx, cy, 'star');
         world.hitStop = Math.max(world.hitStop, P(T.juiceStarHitStop, 3));
+        if (world.addChain) world.addChain('star');
+        if (global.Ult) global.Ult.chargeStar(world);
         if (world.game.audio) world.game.audio.play('coin');
       }
     }

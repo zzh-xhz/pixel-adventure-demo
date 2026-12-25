@@ -21,7 +21,10 @@
     LEVEL_HINTS: true,       // 高难关/卡关自适应提示横幅（非阻塞，不写存档）
     JUICE: true,             // 即时反馈：拾取吸附粒子 / 星币顿帧 / 结算徽章
     LUCKY_BRICK: true,       // 幸运砖：随机掉星尘，带保底
-    COMBO_BREAK_HINT: true   // 连踩断档时提示本次与个人最佳差距
+    COMBO_BREAK_HINT: true,  // 连踩断档时提示本次与个人最佳差距
+    PERFECT_CHAIN: true,     // 完美连段：窗口内连续踩敌/切界/拾星币累积连段，断档结算加成
+    ULTIMATE: true,          // 角色大招能量槽：击杀/收集/切界充能，满槽按「大」释放
+    ABYSS_GREED: true        // 深渊贪婪之门：跳过增益换限时高危 + 星尘翻倍
   };
 
   // 手感与表现参数集中地；逻辑里不再散落魔法数字
@@ -184,14 +187,39 @@
     luckyBrickPopChance: 0.02,     // 幸运砖额外掉 1UP 的概率
 
     // 连踩断档提示
-    comboBreakMin: 3               // 本次连踩达到该值才提示，避免刷屏
+    comboBreakMin: 3,              // 本次连踩达到该值才提示，避免刷屏
+
+    // 完美连段（v21）：窗口内连续踩敌/切界/拾星币累积连段，断档时结算分数加成
+    chainWindowFrames: 180,        // 每段动作刷新窗口（3 秒）
+    chainMin: 3,                   // 断档时达到该段数才结算奖励
+    chainBonusPerHit: 40,          // 每段基础加成分数
+    chainMultStep: 5,              // 每多少段提升一档倍率
+    chainMultMax: 4,               // 倍率上限（额外 +4 档）
+
+    // 角色大招能量槽（v21）
+    ultMaxCharge: 100,             // 满槽所需能量
+    ultGainStomp: 12,              // 踩敌充能
+    ultGainCoin: 2,                // 收金币充能
+    ultGainStar: 20,               // 拾星币充能
+    ultGainPhase: 4,               // 切界充能
+    ultLuluFrames: 300,            // 噜噜：守护结界无敌帧数
+    ultLumeiFrames: 480,           // 噜妹：疾风步持续帧数
+    ultLumeiSpeedScale: 1.35,      // 噜妹：疾风步移速倍率
+    ultNiuniuRadiusPx: 72,         // 牛牛：崩地击杀半径
+    ultNiuniuShatterRadius: 2,     // 牛牛：崩地碎砖半径（格）
+
+    // 深渊贪婪之门（v21）
+    abyssGreedTimeLimitSec: 25,    // 选择贪婪之门后的限时（秒）
+    abyssGreedStardustMult: 2,     // 该房星尘倍率
+    abyssGreedExtraEnemies: 3      // 追加敌人数
   };
   // v6 手感对照开关：?v6=1（或 Config.setCompareV6(true)）关闭全部影响手感/表现的新特性。
   // LEVEL_JSON 不在其列：v9 起关卡数据已完全外置，关掉它就没有关卡可加载，不属于手感开关。
   const COMPARE_KEYS = ['PHASE_SHIFT', 'OBJECT_POOL', 'PERF_DEGRADE', 'ROLE_COUPLING',
     'LEVEL_MECHANICS', 'DAILY_CHALLENGE', 'ABYSS_TRIAL', 'META_PROGRESSION',
     'ROOM_BFS', 'TELEMETRY', 'ADAPTIVE_DIFFICULTY', 'ACCESSIBILITY', 'FX_DEGRADE_TOGGLE',
-    'ENEMY_HARD_SPEC', 'LEVEL_HINTS'];
+    'ENEMY_HARD_SPEC', 'LEVEL_HINTS', 'JUICE', 'LUCKY_BRICK', 'COMBO_BREAK_HINT',
+    'PERFECT_CHAIN', 'ULTIMATE', 'ABYSS_GREED'];
   let compareV6 = false;
   function setCompareV6(on) {
     compareV6 = !!on;

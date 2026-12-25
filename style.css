@@ -73,9 +73,16 @@ html, body {
 }
 .tbtn.jump { width: var(--btn-jump, 40px); height: var(--btn-jump, 40px);
   background: linear-gradient(180deg, rgba(255,122,116,var(--btn-opacity,.82)), rgba(210,48,56,var(--btn-opacity,.82))); border-color: rgba(255,225,220,.9); }
-.tbtn.fire, .tbtn.phase { width: var(--btn-small, 29px); height: var(--btn-small, 29px); }
+.tbtn.fire, .tbtn.phase, .tbtn.ult { width: var(--btn-small, 29px); height: var(--btn-small, 29px); }
 .tbtn.fire { background: linear-gradient(180deg, rgba(255,174,74,var(--btn-opacity,.84)), rgba(218,96,20,var(--btn-opacity,.84))); border-color: rgba(255,232,175,.92); }
 .tbtn.phase { background: linear-gradient(180deg, rgba(170,128,255,var(--btn-opacity,.84)), rgba(96,58,180,var(--btn-opacity,.84))); border-color: rgba(220,198,255,.94); }
+/* 大招按钮：能量槽满才高亮 ready，未满时低透明度提示「还差一点」 */
+.tbtn.ult { background: linear-gradient(180deg, rgba(255,216,77,var(--btn-opacity,.5)), rgba(180,120,20,var(--btn-opacity,.5))); border-color: rgba(255,240,180,.6); opacity: .62; }
+.tbtn.ult.ready { opacity: 1; border-color: #fff; animation: ultReady .8s ease-in-out infinite; }
+@keyframes ultReady {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,224,102,.9), 0 3px 10px rgba(0,0,0,.28); filter: brightness(1); }
+  50% { box-shadow: 0 0 0 6px rgba(255,224,102,.25), 0 3px 10px rgba(0,0,0,.28); filter: brightness(1.4); }
+}
 /* 无文字教学：首次靠近双界段时只做一次呼吸高亮，不弹窗、不暂停 */
 .tbtn.phase.hint { animation: phaseHint 1s ease-in-out infinite; }
 @keyframes phaseHint {

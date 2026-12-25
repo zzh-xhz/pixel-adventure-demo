@@ -35,6 +35,7 @@
 
   // 切界成功时按角色派发解法；回滚与受击硬直不会走到这里
   function onPhaseSuccess(world) {
+    if (world && world.addChain) world.addChain('phase');
     if (F.ROLE_COUPLING === false) return;
     const pl = world.player;
     if (!pl || pl.dead) return;

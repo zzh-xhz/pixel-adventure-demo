@@ -327,33 +327,38 @@
     }
   }
 
-  // 预渲染瓦片到离屏画布，保证移动端每帧只做 drawImage
+  // 预渲染瓦片到离屏画布，保证移动端每帧只做 drawImage。
+  // 主题解析（调色板 + 瓦片集）每帧只做一次：此前每块瓦片都调用 themeOf/themeKey，
+  // 会走 Meta.store() 读盘 600+ 次/帧，是「不丝滑」的主因。
   const tileCache = {};
-  function getTileCanvas(theme, key) {
-    if (typeof document === 'undefined') return null;
-    const cacheKey = themeKey(theme);
-    if (!tileCache[cacheKey]) tileCache[cacheKey] = {};
-    if (tileCache[cacheKey][key]) return tileCache[cacheKey][key];
-    const art = ART[key];
-    if (!art) return null;
-    const pal = themeOf(theme);
-    const cv = document.createElement('canvas');
-    cv.width = 16; cv.height = 16;
-    const c = cv.getContext('2d');
-    drawArt(c, art, pal, 0, 0, 1, false);
-    tileCache[cacheKey][key] = cv;
-    return cv;
+  const themeResolved = {};
+  function resolveTheme(name) {
+    const key = themeKey(name);
+    const hit = themeResolved[name];
+    if (hit && hit.key === key) return hit;
+    const pal = themeOf(name);
+    const tc = tileCache[key] || (tileCache[key] = {});
+    const res = { name, key, pal, tc };
+    themeResolved[name] = res;
+    return res;
   }
-
-  function blitTile(ctx, theme, key, x, y) {
-    const cached = getTileCanvas(theme, key);
-    if (cached) ctx.drawImage(cached, Math.round(x), Math.round(y));
-    else drawArt(ctx, ART[key] || [], themeOf(theme), x, y, 1, false);
+  function blitTile(ctx, res, key, x, y) {
+    let cv = res.tc[key];
+    if (!cv) {
+      const art = ART[key];
+      if (!art) return;
+      if (typeof document === 'undefined') { drawArt(ctx, art, res.pal, x, y, 1, false); return; }
+      cv = document.createElement('canvas');
+      cv.width = 16; cv.height = 16;
+      drawArt(cv.getContext('2d'), art, res.pal, 0, 0, 1, false);
+      res.tc[key] = cv;
+    }
+    ctx.drawImage(cv, Math.round(x), Math.round(y));
   }
 
   function drawBackground(ctx, theme, cam, frame, low) {
     const name = theme === 'water' ? 'water' : theme;
-    const p = themeOf(name);
+    const p = resolveTheme(name).pal;
     rect(ctx, 0, 0, E.WIDTH, E.HEIGHT, p.sky);
     if (name === 'water') {
       rect(ctx, 0, 80, E.WIDTH, E.HEIGHT - 80, 'rgba(20,80,160,.35)');
@@ -445,8 +450,8 @@
   }
 
   // 色相之外的纹理/边框区分：A 界实线横线，B 界亮青斜线
-  function drawRealmMark(ctx, theme, world, tile, x, y) {
-    if ((theme !== 'phaseA' && theme !== 'phaseB') || !E.SOLID.has(tile)) return;
+  function drawRealmMark(ctx, res, world, tile, x, y) {
+    if ((res.name !== 'phaseA' && res.name !== 'phaseB') || !E.SOLID.has(tile)) return;
     // 降级时省略额外描边；色盲高对比的界别纹理/边框必须保留
     if (world.lowFx && !world.accColorBlind) return;
     const b = world.realm === 'B';
@@ -467,7 +472,7 @@
     ctx.restore();
   }
 
-  function drawTile(ctx, tile, c, r, world, theme, cam) {
+  function drawTile(ctx, tile, c, r, world, res, cam) {
     const x = Math.round(c * T - cam), y = r * T;
     if (x + T < -4 || x > E.WIDTH + 4) return;
     let bumpY = 0;
@@ -475,33 +480,33 @@
       if (b.col === c && b.row === r) bumpY = -Math.sin((b.t / 10) * Math.PI) * 5;
     }
     const by = y + bumpY;
-    const p = themeOf(theme);
+    const p = res.pal;
 
     switch (tile) {
-      case '#': blitTile(ctx, theme, world.map.get(c, r - 1) === '#' ? 'ground' : 'groundTop', x, y); break;
-      case 'S': blitTile(ctx, theme, 'stone', x, by); break;
-      case 'B': blitTile(ctx, theme, 'brick', x, by); break;
-      case 'O': blitTile(ctx, theme, 'coinBrick', x, by); break;
-      case '?': blitTile(ctx, theme, 'question', x, by); break;
-      case 'm': blitTile(ctx, theme, 'mushroom', x, by); break;
-      case 'f': blitTile(ctx, theme, 'fire', x, by); break;
-      case 's': blitTile(ctx, theme, 'star', x, by); break;
-      case '1': blitTile(ctx, theme, 'oneup', x, by); break;
-      case 'U': blitTile(ctx, theme, 'used', x, by); break;
-      case 'T': blitTile(ctx, theme, 'pipeTL', x, y); break;
-      case 't': blitTile(ctx, theme, 'pipeTR', x, y); break;
-      case 'P': blitTile(ctx, theme, 'pipeBL', x, y); break;
-      case 'p': blitTile(ctx, theme, 'pipeBR', x, y); break;
+      case '#': blitTile(ctx, res, world.map.get(c, r - 1) === '#' ? 'ground' : 'groundTop', x, y); break;
+      case 'S': blitTile(ctx, res, 'stone', x, by); break;
+      case 'B': blitTile(ctx, res, 'brick', x, by); break;
+      case 'O': blitTile(ctx, res, 'coinBrick', x, by); break;
+      case '?': blitTile(ctx, res, 'question', x, by); break;
+      case 'm': blitTile(ctx, res, 'mushroom', x, by); break;
+      case 'f': blitTile(ctx, res, 'fire', x, by); break;
+      case 's': blitTile(ctx, res, 'star', x, by); break;
+      case '1': blitTile(ctx, res, 'oneup', x, by); break;
+      case 'U': blitTile(ctx, res, 'used', x, by); break;
+      case 'T': blitTile(ctx, res, 'pipeTL', x, y); break;
+      case 't': blitTile(ctx, res, 'pipeTR', x, y); break;
+      case 'P': blitTile(ctx, res, 'pipeBL', x, y); break;
+      case 'p': blitTile(ctx, res, 'pipeBR', x, y); break;
       case 'X': {
         const cr = world.crumbles.get(c + ',' + r);
         const shake = cr ? Math.sin(world.frame * 0.9) * 1.5 : 0;
-        blitTile(ctx, theme, 'crumble', x + shake, y);
+        blitTile(ctx, res, 'crumble', x + shake, y);
         break;
       }
-      case '^': blitTile(ctx, theme, 'spring', x, y); break;
-      case '>': blitTile(ctx, theme, 'beltR', x, y); break;
-      case '<': blitTile(ctx, theme, 'beltL', x, y); break;
-      case 'D': blitTile(ctx, theme, 'door', x, y); break;
+      case '^': blitTile(ctx, res, 'spring', x, y); break;
+      case '>': blitTile(ctx, res, 'beltR', x, y); break;
+      case '<': blitTile(ctx, res, 'beltL', x, y); break;
+      case 'D': blitTile(ctx, res, 'door', x, y); break;
       case '~': {
         const wave = Math.sin(world.frame * 0.12 + c) * 2;
         rect(ctx, x, y + 4 + wave, T, T, p.v);
@@ -531,7 +536,7 @@
       }
       case 'C': {
         const f = Math.floor(world.frame / 8 + c * 0.3) % 4;
-        blitTile(ctx, theme, 'coin' + f, x, y);
+        blitTile(ctx, res, 'coin' + f, x, y);
         break;
       }
       case 'Y': {
@@ -566,24 +571,57 @@
       }
       default: break;
     }
-    drawRealmMark(ctx, theme, world, tile, x, y);
+    drawRealmMark(ctx, res, world, tile, x, y);
+  }
+
+  // 精灵缓存：把逐像素 fillRect 换成一次 drawImage，键含角色/形态/姿势/朝向/皮肤签名
+  const spriteCache = {};
+  function spriteOf(key, art, pal, flip) {
+    if (typeof document === 'undefined') return null;
+    let cv = spriteCache[key];
+    if (cv) return cv;
+    let w = 0;
+    for (const row of art) if (row.length > w) w = row.length;
+    cv = document.createElement('canvas');
+    cv.width = w; cv.height = art.length;
+    drawArt(cv.getContext('2d'), art, pal, 0, 0, 1, flip);
+    spriteCache[key] = cv;
+    return cv;
+  }
+
+  // 皮肤签名：只含当前激活皮肤调色板，换肤后键变化自动失效
+  function skinSignature() {
+    if (!(global.Meta && global.Meta.enabled())) return '';
+    const s = global.Meta.skinPalette();
+    if (!s || !Object.keys(s).length) return '';
+    return JSON.stringify(s);
   }
 
   function drawCharacter(ctx, id, x, y, w, h, facing, frame, big, opts) {
     opts = opts || {};
     const artSet = CHAR_ART[id] || CHAR_ART.lulu;
-    const base = CHAR_PALETTE[id] || CHAR_PALETTE.lulu;
-    const skin = (global.Meta && global.Meta.enabled()) ? global.Meta.skinPalette() : null;
-    const pal = skin && Object.keys(skin).length ? Object.assign({}, base, skin) : base;
     const set = big ? artSet.big : artSet.small;
     let pose = 0;
     if (opts.jump) pose = 2;
     else if (opts.skid) pose = 1;
     else if (frame > 0) pose = 1 + (Math.floor(frame / 3) % 2);
-    const rows = set.body.concat(set.legs[Math.min(pose, 2)]);
+    const flip = facing < 0;
+    const key = 'c|' + id + '|' + (big ? 'b' : 's') + '|' + pose + '|' + (flip ? 'L' : 'R') + '|' + skinSignature();
+    let cv = spriteCache[key];
+    let rows = null;
+    let pal = null;
+    if (!cv) {
+      const base = CHAR_PALETTE[id] || CHAR_PALETTE.lulu;
+      const skin = (global.Meta && global.Meta.enabled()) ? global.Meta.skinPalette() : null;
+      pal = skin && Object.keys(skin).length ? Object.assign({}, base, skin) : base;
+      rows = set.body.concat(set.legs[Math.min(pose, 2)]);
+      cv = spriteOf(key, rows, pal, flip);
+    }
+    if (cv) { ctx.drawImage(cv, Math.round(x), Math.round(y)); return; }
+    // 无离屏画布环境：回退逐像素绘制
     ctx.save();
-    ctx.translate(Math.round(x + (facing < 0 ? w : 0)), Math.round(y));
-    ctx.scale(facing < 0 ? -1 : 1, 1);
+    ctx.translate(Math.round(x + (flip ? w : 0)), Math.round(y));
+    ctx.scale(flip ? -1 : 1, 1);
     drawArt(ctx, rows, pal, 0, 0, 1, false);
     ctx.restore();
   }
@@ -602,10 +640,20 @@
     ctx.restore();
   }
 
+  const ENEMY_PAL = { r: '#e8443c', R: '#a8241c', s: '#f5d78c', k: '#1a1520', w: '#ffffff', v: '#38a852', V: '#a8e878', n: '#8a4f2b', o: '#ffd84d', y: '#ffd84d' };
+  const POWER_PAL = { r: '#e8443c', s: '#ffdcb0', k: '#1a1520', o: '#f08a24', C: '#fff4a8', v: '#4be07a', y: '#ffd84d', K: '#1a1520' };
+  const POWER_PAL_1UP = Object.assign({}, POWER_PAL, { r: '#4be07a', s: '#e8f8ec' });
+
+  // 敌人/道具精灵：同一帧里同类多只只做一次离屏绘制
+  function blitSprite(ctx, key, art, pal, flip, x, y) {
+    const cv = spriteOf(key, art, pal, flip);
+    if (cv) { ctx.drawImage(cv, x, y); return; }
+    drawArt(ctx, art, pal, x, y, 1, flip);
+  }
+
   function drawEnemy(ctx, e, cam, frame) {
     const x = Math.round(e.x - cam), y = Math.round(e.y);
     if (x + 30 < 0 || x > E.WIDTH + 30) return;
-    const pal = { r: '#e8443c', R: '#a8241c', s: '#f5d78c', k: '#1a1520', w: '#ffffff', v: '#38a852', V: '#a8e878', n: '#8a4f2b', o: '#ffd84d', y: '#ffd84d' };
     if (e.type === 'snapper') {
       rect(ctx, x + 3, y + 3, 8, 12, '#d83c4c');
       rect(ctx, x + 1, y + 6, 3, 4, '#ffffff');
@@ -624,7 +672,7 @@
       return;
     }
     if (e.type === 'ghost') {
-      drawArt(ctx, ENEMY_ART.ghost, pal, x, y, 1, e.facing < 0);
+      blitSprite(ctx, 'e|ghost|' + (e.facing < 0 ? 'L' : 'R'), ENEMY_ART.ghost, ENEMY_PAL, e.facing < 0, x, y);
       return;
     }
     if (e.state === 'squashed') {
@@ -637,15 +685,15 @@
         rect(ctx, x + 2, y + 4, 8, 4, '#a8e878');
         rect(ctx, x + 1, y + 12, 10, 2, '#5d2f9e');
       } else {
-        drawArt(ctx, ENEMY_ART.turtle, pal, x, y, 1, e.facing > 0);
+        blitSprite(ctx, 'e|turtle|' + (e.facing > 0 ? 'R' : 'L'), ENEMY_ART.turtle, ENEMY_PAL, e.facing > 0, x, y);
       }
       return;
     }
     if (e.type === 'spiky') {
-      drawArt(ctx, ENEMY_ART.spiky, pal, x, y, 1, e.facing > 0);
+      blitSprite(ctx, 'e|spiky|' + (e.facing > 0 ? 'R' : 'L'), ENEMY_ART.spiky, ENEMY_PAL, e.facing > 0, x, y);
       return;
     }
-    drawArt(ctx, ENEMY_ART.walker, pal, x, y, 1, false);
+    blitSprite(ctx, 'e|walker', ENEMY_ART.walker, ENEMY_PAL, false, x, y);
   }
 
   function drawBoss(ctx, b, cam, frame) {
@@ -672,11 +720,12 @@
   function drawPowerup(ctx, u, cam, frame) {
     const x = Math.round(u.x - cam), y = Math.round(u.y);
     if (x + 20 < 0 || x > E.WIDTH + 20) return;
-    const pal = { r: '#e8443c', s: '#ffdcb0', k: '#1a1520', o: '#f08a24', C: '#fff4a8', v: '#4be07a', y: '#ffd84d', K: '#1a1520' };
-    if (u.type === 'mushroom') drawArt(ctx, ENEMY_ART.mushroom, pal, x, y, 1, false);
-    else if (u.type === 'fire') drawArt(ctx, ENEMY_ART.fireFlower, pal, x, y - 2, 1, false);
-    else if (u.type === 'star') drawArt(ctx, ENEMY_ART.star, pal, x, y, 1, Math.floor(frame / 8) % 2 === 0);
-    else drawArt(ctx, ENEMY_ART.mushroom, { ...pal, r: '#4be07a', s: '#e8f8ec' }, x, y, 1, false);
+    if (u.type === 'mushroom') blitSprite(ctx, 'p|mushroom', ENEMY_ART.mushroom, POWER_PAL, false, x, y);
+    else if (u.type === 'fire') blitSprite(ctx, 'p|fire', ENEMY_ART.fireFlower, POWER_PAL, false, x, y - 2);
+    else if (u.type === 'star') {
+      const flip = Math.floor(frame / 8) % 2 === 0;
+      blitSprite(ctx, 'p|star|' + (flip ? 'L' : 'R'), ENEMY_ART.star, POWER_PAL, flip, x, y);
+    } else blitSprite(ctx, 'p|1up', ENEMY_ART.mushroom, POWER_PAL_1UP, false, x, y);
   }
 
   function drawHUD(ctx, world, game) {
@@ -686,7 +735,7 @@
     const secs = Math.ceil(world.timeLeft / 60);
     const charName = (global.Entities.CHARACTERS[game.save.selectedCharacter] || {}).name || '噜噜';
     rect(ctx, 0, 0, E.WIDTH, 24, 'rgba(8,12,28,.82)');
-    rect(ctx, 0, 23, E.WIDTH, 1, themeOf(world.def.theme).g);
+    rect(ctx, 0, 23, E.WIDTH, 1, resolveTheme(world.def.theme).pal.g);
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#000';
@@ -724,6 +773,31 @@
       ctx.textAlign = 'left';
       ctx.fillText('BOSS 战', 250, 17);
     }
+    // 完美连段：窗口内连续动作累积，进度条显示剩余窗口
+    const cfg = global.Config;
+    if (cfg && cfg.FEATURES.PERFECT_CHAIN && world.chainCount >= 2) {
+      const win = cfg.TUNING.chainWindowFrames || 180;
+      const ratio = Math.max(0, Math.min(1, world.chainTimer / win));
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffe066';
+      ctx.fillText('连段 x' + world.chainCount, 330, 7);
+      rect(ctx, 330, 12, 54, 2, 'rgba(255,255,255,.18)');
+      rect(ctx, 330, 12, Math.round(54 * ratio), 2, '#ffe066');
+    }
+    // 大招能量槽：满槽闪烁提示可释放
+    if (global.Ult && global.Ult.enabled()) {
+      const max = global.Ult.MAX || 100;
+      const ratio = Math.max(0, Math.min(1, (p.ultCharge || 0) / max));
+      const bx = 6, by = E.HEIGHT - 13;
+      rect(ctx, bx, by, 70, 6, 'rgba(0,0,0,.5)');
+      const col = p.ultActive > 0 ? '#ff6b2c' : (ratio >= 1 ? '#ffe066' : '#5ca8ff');
+      rect(ctx, bx + 1, by + 1, Math.round(68 * ratio), 4, col);
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = ratio >= 1 && p.ultActive <= 0 ? '#ffe066' : '#d8e0ff';
+      ctx.fillText(p.ultActive > 0 ? '大招中' : (ratio >= 1 ? '大招就绪' : '大招'), bx + 74, by + 3);
+    }
     // 关卡进度条：随时看到「快到了」的正反馈
     const prog = Math.max(0, Math.min(1, p.x / (world.cols * T - E.WIDTH)));
     rect(ctx, 0, E.HEIGHT - 3, E.WIDTH, 3, 'rgba(0,0,0,.45)');
@@ -743,6 +817,7 @@
     const flashK = ACC ? ACC.flashAlpha(opt || {}) : 1;
     const shakeK = ACC ? ACC.shakeScale(opt || {}) : 1;
     const cam = Math.round(world.cameraX);
+    const res = resolveTheme(theme);
     ctx.imageSmoothingEnabled = false;
     const sx = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag * shakeK : 0;
     const sy = world.shake > 0 ? (Math.random() - 0.5) * 2 * world.shakeMag * shakeK : 0;
@@ -758,7 +833,7 @@
       for (let r = 0; r < world.rows; r++) {
         const t = world.map.get(c, r);
         if (dual && world.map.inactive(c, r)) drawGhostTile(ctx, t, c, r, world, cam);
-        else drawTile(ctx, t, c, r, world, theme, cam);
+        else drawTile(ctx, t, c, r, world, res, cam);
       }
     }
 

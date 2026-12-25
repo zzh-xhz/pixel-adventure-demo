@@ -163,3 +163,13 @@
 - 每个新机制挂独立 `FEATURES` 开关（`JUICE` / `LUCKY_BRICK` / `COMBO_BREAK_HINT`），异常可单点关闭而不回滚整版；`JUICE` 已进 `COMPARE_KEYS`，`?v6=1` 可回到无反馈层行为。
 - UI 状态清理：`btn-levels-back` 现在会 `Game.world = null`，修复「暂停→选关→返回菜单」后世界对象残留。
 - 回归入口新增 `tests/juice.js`（25 项）：粒子封顶与回收、星币顿帧区间、幸运砖保底/每局上限/星尘入账、断档提示阈值与防刷屏、徽章元素与动画存在性。
+
+## 渲染热路径性能与 C 包（v21）
+- **渲染热路径严禁调用 `Meta.*` / `Save.*` 读盘**：`themeOf()`/`themeKey()` 每次都会走 `Meta.store()` 读 localStorage + `JSON.parse` + `sanitize`。v20 前 `drawTile` 对每块瓦片调 2 次，实测 **621 次 getItem + 621 次 JSON.parse/帧**，是「不丝滑」主因。修法：`resolveTheme()` 每帧解析一次主题调色板+瓦片集并下传；`Meta.store()` 按原始文本记忆化（`saveStore` 写入后回填缓存，写盘失败清缓存，`clear()` 清缓存）。
+- **离屏精灵缓存**：角色/敌人/道具从逐像素 `fillRect` 改为 `spriteOf()` 缓存 `drawImage`，键含 `id|形态|姿势|朝向|皮肤签名`；`tests/perf.js` 断言预热后 30 帧新建离屏画布数为 0。主题/皮肤切换后键变化自动失效。
+- **`TileMap.get()` 不得做字符串拼接**：`phaseTiles[c + ',' + r]` 每帧被调 600+ 次；改为构造时建嵌套数组 `_phaseIdx`，`set()` 同步清空。**外部整体替换 `phaseTiles`（深渊快照恢复）后必须调用 `rebuildPhaseIndex()`**，否则索引陈旧。
+- DOM 写入加变化守卫：`syncFireButton`/`renderHint` 每固定步长都会调用，只有状态变化时才 `classList.toggle`/写 `textContent`。
+- C 包（v21）三个机制都挂独立 `FEATURES` 开关且已进 `COMPARE_KEYS`：`PERFECT_CHAIN`（180 帧窗口内踩敌/切界/拾星币累积连段，断档按 `n*40*(1+min(4,n/5))` 结算）、`ULTIMATE`（击杀 12/金币 2/星币 20/切界 4 充能，满 100 释放：噜噜无敌 300 帧、噜妹移速 ×1.35 + 空中跳上限 +1 持续 480 帧、牛牛半径 72px 击杀 + 2 格碎砖）、`ABYSS_GREED`（三选一时追加「贪婪之门」：跳过增益，本房限时 25 秒 + 追加 3 只敌人，该房星尘 ×2，状态进快照）。
+- 新增输入键 `ult` 必须同步 `Input.state/prev/touchCounts/keyboard/sync/endFrame/releaseAll/KEYMAP`（KeyR/KeyE）与触屏按钮 `#btn-ult[data-key="ult"]`；漏一处就会出现「按了没反应」或 `releaseAll` 后状态残留。
+- 测试驱动按键时必须先 `tick(1)` 预热固定步长累加器：首帧 `last=0` 导致 `acc=0` 不执行 step，直接按住键只 tick 1 帧会「看起来按键无效」。
+- 回归入口新增 `tests/perf.js`（16 项）与 `tests/pack-c.js`（41 项）；脚本总数 22 个，`tests/smoke.js` 的脚本数量断言需同步。

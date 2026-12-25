@@ -45,7 +45,24 @@
       this.grid = grid;
       this.layerGrid = (meta && meta.layerGrid) || null;
       this.phaseTiles = (meta && meta.phaseTiles) || null;
+      // 数字索引：get() 在碰撞与渲染里每帧被调用上千次，避免每次 c+','+r 字符串拼接
+      this._phaseIdx = null;
+      this.rebuildPhaseIndex();
       this.realm = 'A';
+    }
+    // phaseTiles 被外部整体替换（如深渊快照恢复）后必须重建索引
+    rebuildPhaseIndex() {
+      if (!this.phaseTiles) { this._phaseIdx = null; return; }
+      const idx = [];
+      for (const k of Object.keys(this.phaseTiles)) {
+        const comma = k.indexOf(',');
+        if (comma < 0) continue;
+        const c = Number(k.slice(0, comma)), r = Number(k.slice(comma + 1));
+        if (!Number.isInteger(c) || !Number.isInteger(r) || r < 0 || r >= this.rows || c < 0 || c >= this.cols) continue;
+        if (!idx[r]) idx[r] = [];
+        idx[r][c] = this.phaseTiles[k];
+      }
+      this._phaseIdx = idx;
     }
     setRealm(r) { this.realm = r === 'B' ? 'B' : 'A'; }
     layerAt(c, r) {
@@ -63,7 +80,8 @@
     get(c, r) {
       if (r < 0 || r >= this.rows) return '.';
       if (c < 0 || c >= this.cols) return 'S';
-      const swap = this.phaseTiles && this.phaseTiles[c + ',' + r];
+      const row = this._phaseIdx && this._phaseIdx[r];
+      const swap = row && row[c];
       if (swap) return (this.realm === 'B' ? swap.B : swap.A) || '.';
       return this.grid[r][c] || '.';
     }
@@ -71,6 +89,7 @@
       if (r >= 0 && r < this.rows && c >= 0 && c < this.cols) {
         this.grid[r][c] = v;
         if (this.phaseTiles && this.phaseTiles[c + ',' + r]) delete this.phaseTiles[c + ',' + r];
+        if (this._phaseIdx && this._phaseIdx[r]) this._phaseIdx[r][c] = null;
       }
     }
     isSolid(c, r) { return SOLID.has(this.get(c, r)) && this.active(c, r); }
@@ -134,10 +153,10 @@
   }
 
   const Input = {
-    state: { left: false, right: false, jump: false, run: false, fire: false, phase: false },
-    prev: { left: false, right: false, jump: false, fire: false, phase: false },
-    touchCounts: { left: 0, right: 0, jump: 0, fire: 0, phase: 0 },
-    keyboard: { left: false, right: false, jump: false, fire: false, phase: false },
+    state: { left: false, right: false, jump: false, run: false, fire: false, phase: false, ult: false },
+    prev: { left: false, right: false, jump: false, fire: false, phase: false, ult: false },
+    touchCounts: { left: 0, right: 0, jump: 0, fire: 0, phase: 0, ult: 0 },
+    keyboard: { left: false, right: false, jump: false, fire: false, phase: false, ult: false },
     pointerMap: new Map(),
     bound: false,
 
@@ -149,19 +168,20 @@
       this.prev.jump = this.state.jump;
       this.prev.fire = this.state.fire;
       this.prev.phase = this.state.phase;
+      this.prev.ult = this.state.ult;
     },
     releaseAll() {
-      this.touchCounts = { left: 0, right: 0, jump: 0, fire: 0, phase: 0 };
-      this.keyboard = { left: false, right: false, jump: false, fire: false, phase: false };
+      this.touchCounts = { left: 0, right: 0, jump: 0, fire: 0, phase: 0, ult: 0 };
+      this.keyboard = { left: false, right: false, jump: false, fire: false, phase: false, ult: false };
       this.pointerMap.clear();
       this.sync();
-      this.prev = { left: false, right: false, jump: false, fire: false, phase: false };
+      this.prev = { left: false, right: false, jump: false, fire: false, phase: false, ult: false };
       if (global.document) {
         document.querySelectorAll('.tbtn.pressed').forEach((b) => b.classList.remove('pressed'));
       }
     },
     sync() {
-      for (const k of ['left', 'right', 'jump', 'fire', 'phase']) {
+      for (const k of ['left', 'right', 'jump', 'fire', 'phase', 'ult']) {
         this.state[k] = this.keyboard[k] || this.touchCounts[k] > 0;
       }
     },
@@ -172,7 +192,8 @@
         ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
         Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyZ: 'jump', KeyK: 'jump',
         KeyF: 'fire', KeyQ: 'fire',
-        KeyC: 'phase', KeyV: 'phase'
+        KeyC: 'phase', KeyV: 'phase',
+        KeyR: 'ult', KeyE: 'ult'
       };
       global.addEventListener('keydown', (e) => {
         const k = KEYMAP[e.code];

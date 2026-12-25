@@ -94,17 +94,36 @@
     out.updatedAt = num(raw.updatedAt, 0, Number.MAX_SAFE_INTEGER, 0);
     return out;
   }
+  // 读盘记忆化：渲染热路径会高频读账本，按原始文本比对命中缓存，
+  // 既避免每帧重复 JSON.parse + sanitize，又能在外部改写 localStorage 后自动失效
+  let cacheRaw = null;
+  let cacheObj = null;
   function store() {
     try {
       const text = global.localStorage.getItem(KEY);
-      return text ? sanitize(JSON.parse(text)) : defaultStore();
+      if (!text) { cacheRaw = null; cacheObj = null; return defaultStore(); }
+      if (text === cacheRaw && cacheObj) return cacheObj;
+      const obj = sanitize(JSON.parse(text));
+      cacheRaw = text;
+      cacheObj = obj;
+      return obj;
     } catch (e) { return defaultStore(); }
   }
   function saveStore(s) {
     const clean = sanitize(s);
     clean.updatedAt = Date.now();
-    try { global.localStorage.setItem(KEY, JSON.stringify(clean)); return clean; }
-    catch (e) { return null; }
+    try {
+      const text = JSON.stringify(clean);
+      global.localStorage.setItem(KEY, text);
+      cacheRaw = text;
+      cacheObj = clean;
+      return clean;
+    } catch (e) {
+      // 写盘失败时丢弃缓存，避免内存与 localStorage 不一致
+      cacheRaw = null;
+      cacheObj = null;
+      return null;
+    }
   }
 
   function addStardust(n) {
@@ -246,6 +265,8 @@
 
   function clear() {
     // 内容来自 JSON，清除只作用于本地账本
+    cacheRaw = null;
+    cacheObj = null;
     try { global.localStorage.removeItem(KEY); return true; }
     catch (e) { return false; }
   }

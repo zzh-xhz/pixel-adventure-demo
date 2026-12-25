@@ -17,7 +17,7 @@
   const Hints = global.Hints;
 
   const $ = (id) => document.getElementById(id);
-  const BUILD = 'v20';
+  const BUILD = 'v21';
   const CFG = global.Config || {};
   const F = CFG.FEATURES || {};
   const TU = CFG.TUNING || {};
@@ -83,28 +83,66 @@
   }
 
   // 非阻塞提示横幅：仅显示 Hints 状态机返回的当前提示，不暂停不写存档
+  let hintVisible = null;
   function renderHint(h) {
-    toggleClass('hint-banner', 'hidden', !h);
+    const show = !!h;
+    if (show !== hintVisible) {
+      hintVisible = show;
+      toggleClass('hint-banner', 'hidden', !show);
+    }
     if (h) { setText('hint-title', h.title); setText('hint-text', h.text); }
   }
 
+  // 每步都会调用：仅在状态变化时写 DOM，避免每帧无意义的 classList 操作与样式重算
+  const btnState = { fireHidden: null, fireLabel: '', phaseHidden: null, phaseHint: null,
+    ultHidden: null, ultReady: null };
   function syncFireButton() {
     const playing = Game.state === 'playing';
     const btn = $('btn-fire') || document.querySelector('.tbtn.fire');
     if (btn) {
-      btn.classList.toggle('hidden', !playing);
+      const hidden = !playing;
+      if (btnState.fireHidden !== hidden) {
+        btnState.fireHidden = hidden;
+        btn.classList.toggle('hidden', hidden);
+      }
       if (playing) {
         const label = Game.world && Game.world.player.fire ? '火' : '扔';
-        if (btn.textContent !== label) btn.textContent = label;
+        if (btnState.fireLabel !== label) {
+          btnState.fireLabel = label;
+          btn.textContent = label;
+        }
       }
     }
     const pb = $('btn-phase');
     if (pb) {
-      pb.classList.toggle('hidden', !playing);
+      const hidden = !playing;
+      if (btnState.phaseHidden !== hidden) {
+        btnState.phaseHidden = hidden;
+        pb.classList.toggle('hidden', hidden);
+      }
       const w = Game.world;
       // 首次靠近教学段、且尚未切过界时只高亮一次
       const hint = playing && !!(w && w.phase && w.phase.hintFrames > 0 && w.phase.switches === 0);
-      pb.classList.toggle('hint', hint);
+      if (btnState.phaseHint !== hint) {
+        btnState.phaseHint = hint;
+        pb.classList.toggle('hint', hint);
+      }
+    }
+    // 大招按钮：能量槽满且未在释放中才高亮 ready
+    const ub = $('btn-ult');
+    if (ub) {
+      const hidden = !playing;
+      if (btnState.ultHidden !== hidden) {
+        btnState.ultHidden = hidden;
+        ub.classList.toggle('hidden', hidden);
+      }
+      const pl = Game.world && Game.world.player;
+      const ready = playing && !!pl && !(pl.ultActive > 0) &&
+        (pl.ultCharge || 0) >= (global.Ult ? global.Ult.MAX : 100);
+      if (btnState.ultReady !== ready) {
+        btnState.ultReady = ready;
+        ub.classList.toggle('ready', ready);
+      }
     }
   }
 
@@ -759,6 +797,21 @@
           btn.addEventListener('click', () => chooseBuff(id));
           choices.appendChild(btn);
         }
+        // 贪婪之门：跳过增益换限时高危 + 星尘翻倍
+        if (Abyss.greedAvailable && Abyss.greedAvailable(run)) {
+          const btn = document.createElement('button');
+          btn.className = 'btn greed';
+          const name = document.createElement('span');
+          name.className = 'abyss-choice-name';
+          name.textContent = '贪婪之门';
+          const desc = document.createElement('span');
+          desc.className = 'abyss-choice-desc';
+          desc.textContent = '跳过增益：本房限时 ' + (TU.abyssGreedTimeLimitSec || 25) +
+            ' 秒并追加敌人，通过后星尘 ×' + (TU.abyssGreedStardustMult || 2);
+          btn.appendChild(name); btn.appendChild(desc);
+          btn.addEventListener('click', chooseGreed);
+          choices.appendChild(btn);
+        }
       }
       choices.classList.toggle('hidden', !pending);
     }
@@ -861,6 +914,23 @@
     Audio.startBgm('castle');
     Abyss.writeSnapshot(Game.world);
     toast('获得增益', 1200);
+  }
+
+  function chooseGreed() {
+    if (Game.state !== 'buff' || !Game.abyss.active || !Game.world) return;
+    if (!Abyss.applyGreed(Game.world)) return;
+    if (Telemetry && Telemetry.enabled()) Telemetry.track('buffChoice', {
+      mode: 'abyss', id: 'greed', switches: switchCount(Game.world)
+    });
+    Game.abyss.run.event = null;
+    Game.state = 'playing';
+    E.Input.releaseAll();
+    showScreen(null);
+    Audio.ensure();
+    Audio.startBgm('castle');
+    Abyss.writeSnapshot(Game.world);
+    toast('贪婪之门开启：限时 ' + (TU.abyssGreedTimeLimitSec || 25) + ' 秒，星尘 ×' +
+      (TU.abyssGreedStardustMult || 2), 1600);
   }
 
   function handleAbyssEvent() {

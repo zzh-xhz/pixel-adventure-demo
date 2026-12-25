@@ -102,6 +102,10 @@
       this.floatBudgetThisAir = FLOAT_FRAMES;
       this.airJumpRefresh = false;
       this.airJumpUsedThisAir = 0;
+      // 大招能量槽（v21）：击杀/收集/切界充能，满槽释放
+      this.ultCharge = 0;
+      this.ultActive = 0;
+      this.ultChar = '';
     }
 
     overlapsSolid(map, y, h) {
@@ -187,9 +191,11 @@
       const waterFactor = this.inWater ? 0.72 : 1;
       const running = !hardSpec() && input.down('run');
       // 单一速度上限：无跑/走双档，也无按住方向加速的替代输入
+      const ultSpeed = global.Ult ? global.Ult.speedScale(this) : 1;
       const maxSpeed = hardSpec()
-        ? MOVE_SPEED * waterFactor * (this.speedScale || 1)
-        : (running ? 3.45 * V6_SPEED[c.id].run : 2.15 * V6_SPEED[c.id].walk) * waterFactor * (this.speedScale || 1);
+        ? MOVE_SPEED * waterFactor * (this.speedScale || 1) * ultSpeed
+        : (running ? 3.45 * V6_SPEED[c.id].run : 2.15 * V6_SPEED[c.id].walk) * waterFactor * (this.speedScale || 1) * ultSpeed;
+      const jumpLim = (this.jumpLimit || 2) + (global.Ult ? global.Ult.extraAirJump(this) : 0);
       const accel = (running ? 0.55 : 0.42) * c.accel * waterFactor;
       const dir = (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0);
 
@@ -262,7 +268,7 @@
         this.jumpHeld = true;
         this.jumpsUsed = 1;
         world.game.audio.play(this.big ? 'bigjump' : 'jump');
-      } else if (this.jumpBuffer > 0 && this.jumpsUsed < (this.jumpLimit || 2)) {
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed < jumpLim) {
         // 二段跳：空中再起跳一次，抬升约 11 格总高
         this.vy = DOUBLE_JUMP_V * c.djump * (this.jumpScale || 1);
         this.jumpBuffer = 0;
@@ -272,7 +278,7 @@
         world.game.audio.play('doublejump');
         world.addParticles(this.x + this.w / 2, this.y + this.h - 2, '#ffffff', 9, 2);
         world.addShake(2, 1.2);
-      } else if (this.jumpBuffer > 0 && this.jumpsUsed >= (this.jumpLimit || 2) && this.airJumpRefresh &&
+      } else if (this.jumpBuffer > 0 && this.jumpsUsed >= jumpLim && this.airJumpRefresh &&
                  this.airJumpUsedThisAir < AIR_JUMP_MAX) {
         // 噜妹切界返还的空中跳：只在既有二段跳用尽后触发，不动 jumpsUsed/coyote/jumpBuffer 语义
         this.vy = DOUBLE_JUMP_V * c.djump * (this.jumpScale || 1);
@@ -403,6 +409,10 @@
       this.coinTimer = 0;
       this.luckyPity = 0;
       this.luckyHits = 0;
+      // 完美连段（v21）：窗口内连续动作累积，断档时结算加成
+      this.chainCount = 0;
+      this.chainTimer = 0;
+      this.chainBest = 0;
       this.progressStep = 0;
       this.maxCombo = 0;
       this.stuckFrames = 0;
@@ -518,6 +528,38 @@
       if (x != null) this.addPopup(x, y, '+' + n, '#ffd84d');
     }
 
+    // 完美连段：踩敌/切界/拾星币都刷新窗口；断档时按段数结算一次加成
+    addChain(kind) {
+      if (!(global.Config && global.Config.FEATURES.PERFECT_CHAIN)) return;
+      const T3 = global.Config.TUNING;
+      this.chainCount++;
+      this.chainTimer = T3.chainWindowFrames || 180;
+      if (this.chainCount > this.chainBest) this.chainBest = this.chainCount;
+      const step = T3.chainMultStep || 5;
+      if (this.chainCount > 1 && this.chainCount % step === 0) {
+        const p = this.player;
+        this.addPopup(p.x + p.w / 2, p.y - 26, '完美连段 x' + this.chainCount + '!', '#ffe066', true);
+        this.addParticles(p.x + p.w / 2, p.y + p.h / 2, '#ffe066', 10, 2.4);
+        this.game.audio.play('checkpoint');
+      }
+    }
+
+    updateChain() {
+      if (!(global.Config && global.Config.FEATURES.PERFECT_CHAIN)) return;
+      if (this.chainTimer <= 0) return;
+      this.chainTimer--;
+      if (this.chainTimer > 0) return;
+      const n = this.chainCount;
+      this.chainCount = 0;
+      const T3 = global.Config.TUNING;
+      if (n < (T3.chainMin || 3)) return;
+      const mult = 1 + Math.min(T3.chainMultMax || 4, Math.floor(n / (T3.chainMultStep || 5)));
+      const bonus = Math.floor(n * (T3.chainBonusPerHit || 40) * mult);
+      this.score += bonus;
+      const p = this.player;
+      this.addPopup(p.x + p.w / 2, p.y - 14, '连段 x' + n + ' · +' + bonus, '#ffd84d', true);
+    }
+
     // 幸运砖：普通砖顶撞随机掉星尘，连续未中达到保底次数后必出
     tryLuckyBrick(col, row) {
       if (!(global.Config && global.Config.FEATURES.LUCKY_BRICK)) return;
@@ -546,6 +588,7 @@
       this.addScore(100, col * T + 8, row * T - 2);
       this.addParticles(col * T + 8, row * T + 4, '#ffd84d', 5, 1.5);
       this.spawnFlyer(col * T + 8, row * T + 4, 'coin');
+      if (global.Ult) global.Ult.chargeCoin(this);
       this.game.audio.play('coin', pitch);
       if (this.coinStreak % 10 === 0) {
         this.addScore(500, col * T + 8, row * T - 12);
@@ -746,6 +789,7 @@
         this.coinTimer--;
         if (this.coinTimer === 0) this.coinStreak = 0;
       }
+      this.updateChain();
       if (this.hitStop > 0) { this.hitStop--; return; }
       if (this.status === 'dying') {
         this.statusTimer--;
@@ -787,6 +831,7 @@
         return;
       }
       p.update(this, input);
+      if (global.Ult) global.Ult.update(this, input);
       if (this.pendingInput) {
         if (this.pendingInput.jump > 0) this.pendingInput.jump--;
         if (this.pendingInput.fire > 0) this.pendingInput.fire--;
@@ -937,6 +982,7 @@
       e.dead = true;
       this.addScore(points || 200, e.x + 6, e.y);
       this.addParticles(e.x + 6, e.y + 6, '#ffffff', 6, 2);
+      if (global.Ult) global.Ult.chargeStomp(this);
       this.game.audio.play('stomp');
     }
 
@@ -1102,6 +1148,8 @@
           this.addShake(4, 2.2);
           this.game.audio.haptic(this.game.save.settings.haptic, 14);
           this.game.audio.play('stomp', 1 + Math.min(0.7, (p.combo - 1) * 0.12));
+          this.addChain('stomp');
+          if (global.Ult) global.Ult.chargeStomp(this);
           if (e.type === 'walker' || e.type === 'spiky' || e.type === 'ghost') { e.state = 'squashed'; e.timer = 24; }
           else { e.state = 'shell'; e.vx = 0; e.h = 14; }
           return;
@@ -1136,6 +1184,8 @@
         this.addShake(4, 2.2);
         this.game.audio.haptic(this.game.save.settings.haptic, 14);
         this.game.audio.play('stomp', 1 + Math.min(0.7, (p.combo - 1) * 0.12));
+        this.addChain('stomp');
+        if (global.Ult) global.Ult.chargeStomp(this);
         if (e.type === 'walker' || e.type === 'spiky' || e.type === 'ghost') { e.state = 'squashed'; e.timer = 24; }
         else if (e.state === 'shell') { e.state = 'sliding'; e.vx = (p.facing || 1) * 4.1; this.game.audio.play('kick'); }
         else { e.state = 'shell'; e.vx = 0; e.h = 14; }

@@ -221,8 +221,50 @@
       seed, hash: built.hash, roomIds: built.roomIds.slice(),
       roomCount: ROOM_COUNT, roomIndex: 0, depth: 0,
       buffs: {}, pendingChoices: null, choicesDone: 0,
-      stardustEarned: 0, event: null, restored: false
+      stardustEarned: 0, event: null, restored: false,
+      greedActive: false
     };
+  }
+
+  // 贪婪之门：跳过本次三选一，换「限时 + 追加敌人 + 该房星尘翻倍」
+  function greedAvailable(run) {
+    return !!(run && run.pendingChoices && F.ABYSS_GREED !== false);
+  }
+  function groundRow(world, c) {
+    for (let r = world.rows - 2; r >= 3; r--) {
+      if (!world.map.isSolid(c, r + 1)) continue;
+      if (world.map.isSolid(c, r) || world.map.isSolid(c, r - 1)) continue;
+      if (world.map.isHazard(c, r) || world.map.isHazard(c, r - 1)) continue;
+      return r;
+    }
+    return null;
+  }
+  function spawnGreedEnemies(world, n) {
+    const p = world.player;
+    const startCol = Math.floor((p.x + 120) / TILE);
+    let spawned = 0;
+    for (let c = startCol; c < world.cols - 4 && spawned < n; c += 6) {
+      const r = groundRow(world, c);
+      if (r == null) continue;
+      world.enemies.push(world.makeEnemy('walker', c, r));
+      spawned++;
+    }
+    return spawned;
+  }
+  function applyGreed(world) {
+    const run = world && world.abyss;
+    if (!run || !greedAvailable(run)) return false;
+    run.pendingChoices = null;
+    run.choicesDone = (run.choicesDone || 0) + 1;
+    run.greedActive = true;
+    const sec = P(T.abyssGreedTimeLimitSec, 25);
+    world.timeLeft = Math.min(world.timeLeft, sec * 60);
+    spawnGreedEnemies(world, P(T.abyssGreedExtraEnemies, 3));
+    world.addShake(6, 2.4);
+    world.addPopup(world.player.x + 6, world.player.y - 18,
+      '贪婪之门 · 限时 ' + sec + ' 秒', '#ffd84d', true);
+    if (world.game && world.game.audio) world.game.audio.play('warp');
+    return true;
   }
 
   // 三选一：种子 + 房间序号决定候选，未满级且同批不重复
@@ -243,13 +285,22 @@
 
   // 每通过一房就落袋星尘：死亡/进程被回收都不会丢已赚的星尘
   function awardRoom(world, run) {
-    const mult = Math.min(DUST_CAP, 1 + (run.buffs.stardustMult || 0));
+    let mult = Math.min(DUST_CAP, 1 + (run.buffs.stardustMult || 0));
+    const greed = !!run.greedActive;
+    if (greed) {
+      mult *= P(T.abyssGreedStardustMult, 2);
+      run.greedActive = false;
+    }
     const gain = Math.floor((DUST_ROOM + DUST_DEPTH * run.depth) * mult);
     run.stardustEarned += gain;
     addStardust(gain);
     if (global.Meta && global.Meta.enabled()) global.Meta.addStardust(gain);
     if (global.AbyssBuffs) global.AbyssBuffs.onRoom(world);
-    if (world.addPopup) world.addPopup(world.player.x + 6, world.player.y - 16, '第 ' + run.depth + ' 层 +' + gain + ' 星尘', '#ffe066');
+    if (world.addPopup) {
+      world.addPopup(world.player.x + 6, world.player.y - 16,
+        (greed ? '贪婪之门 ×' + P(T.abyssGreedStardustMult, 2) + ' · ' : '') + '第 ' + run.depth + ' 层 +' + gain + ' 星尘',
+        greed ? '#ffd84d' : '#ffe066', greed);
+    }
     return gain;
   }
 
@@ -306,10 +357,12 @@
   const PLAYER_KEYS = ['x', 'y', 'w', 'h', 'vx', 'vy', 'facing', 'big', 'fire', 'invuln',
     'starTimer', 'fireCooldown', 'throwCooldown', 'jumpsUsed', 'doubleJumpFx', 'onGround',
     'inWater', 'coyote', 'jumpBuffer', 'jumpHeld', 'anim', 'skid', 'dead', 'hasKey', 'combo',
-    'floatFrames', 'floatBudgetThisAir', 'airJumpRefresh', 'airJumpUsedThisAir'];
+    'floatFrames', 'floatBudgetThisAir', 'airJumpRefresh', 'airJumpUsedThisAir',
+    'ultCharge', 'ultActive', 'ultChar'];
   const WORLD_KEYS = ['frame', 'timeLeft', 'cameraX', 'status', 'statusTimer', 'flagProgress',
     'flagLocked', 'warpCooldown', 'shake', 'shakeMag', 'flash', 'hitStop', 'coinStreak',
-    'coinTimer', 'progressStep', 'maxCombo', 'stuckFrames', 'lastX', 'score', 'coinsCollected'];
+    'coinTimer', 'progressStep', 'maxCombo', 'stuckFrames', 'lastX', 'score', 'coinsCollected',
+    'chainCount', 'chainTimer', 'chainBest'];
 
   function snapshot(world) {
     const run = world.abyss;
@@ -319,6 +372,7 @@
       roomIndex: run.roomIndex, depth: run.depth, buffs: Object.assign({}, run.buffs),
       pendingChoices: run.pendingChoices ? run.pendingChoices.slice() : null,
       choicesDone: run.choicesDone, stardustEarned: run.stardustEarned,
+      greedActive: !!run.greedActive,
       realm: world.realm,
       phase: world.phase ? {
         switches: world.phase.switches, fails: world.phase.fails,
@@ -362,6 +416,7 @@
     for (const k of WORLD_KEYS) if (k in snap.world) world[k] = snap.world[k];
     for (const [c, r, v] of snap.mutations || []) world.map.set(c, r, v);
     world.map.phaseTiles = Object.assign({}, snap.phaseTiles || {});
+    world.map.rebuildPhaseIndex();
     world.enemies = (snap.enemies || []).map((e) => Object.assign({}, e));
     world.projectiles = (snap.projectiles || []).map((e) => Object.assign({}, e));
     world.bullets = (snap.bullets || []).map((e) => Object.assign({}, e));
@@ -389,6 +444,7 @@
     run.pendingChoices = Array.isArray(snap.pendingChoices) ? snap.pendingChoices.slice() : null;
     run.choicesDone = Math.floor(num(snap.choicesDone, 0, 999, 0));
     run.stardustEarned = Math.floor(num(snap.stardustEarned, 0, 9999999, 0));
+    run.greedActive = !!snap.greedActive;
     run.restored = true;
     attach(world, run);
     if (run.pendingChoices) run.event = 'buffChoice';
@@ -403,6 +459,7 @@
     mulberry32, fnv1a, hashOf, validateLib, loadRooms, pickRooms, build,
     defaultStore, sanitize, store, saveStore, addStardust, info,
     newRun, choices, comboTags, awardRoom, onFrame, attach, settle,
+    greedAvailable, applyGreed,
     snapshot, writeSnapshot, restore, enabled
   };
 })(typeof window !== 'undefined' ? window : globalThis);
